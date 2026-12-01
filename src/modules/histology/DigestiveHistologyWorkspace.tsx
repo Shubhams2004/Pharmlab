@@ -18,6 +18,7 @@ import {
   Images,
   Layers,
   Microscope,
+  PlusCircle,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -28,7 +29,13 @@ import {
   XCircle
 } from 'lucide-react';
 import { useLibraryNavigation } from '../../context/LibraryNavigationContext';
-import { getAllVisuals } from '../visual-library/visualDb';
+import {
+  loadResourceHubState,
+  updateSavedVerificationStatus
+} from '../resource-hub/resourceHubStorage';
+import { SavedResourceRecord } from '../resource-hub/types';
+import { sanitizeHttpUrl } from '../resource-hub/utils';
+import { getAllVisuals, resolveVisualImageSrc } from '../visual-library/visualDb';
 import { VisualMediaItem } from '../visual-library/types';
 import {
   ALL_HISTOLOGY_BY_ID,
@@ -73,7 +80,11 @@ type TrayQuickFilter = 'all' | 'favorites' | 'recent';
 type SpotChallengeKind = 'organ_spot' | 'structure_id';
 type TimerOption = 0 | 60 | 90;
 
-function customVisualToSpecimen(item: VisualMediaItem, idx: number): DigestiveHistologySpecimen {
+function customVisualToSpecimen(
+  item: VisualMediaItem,
+  idx: number,
+  resolvedImgUrl?: string
+): DigestiveHistologySpecimen {
   return {
     id: `custom_${item.id}`,
     orderIndex: 100 + idx,
@@ -81,7 +92,7 @@ function customVisualToSpecimen(item: VisualMediaItem, idx: number): DigestiveHi
     subjectId: item.subjectId || `subj_${item.id}`,
     anatomyCatalogId: 'anat_07_small_intestine',
     systemId: 'digestive',
-    systemLabel: 'User Uploaded Slides',
+    systemLabel: 'User Uploaded (Unverified)',
     difficulty: 'moderate',
     studyTopicId: 'topic_digestive_system',
     studySubjectCode: 'BP104T',
@@ -94,16 +105,16 @@ function customVisualToSpecimen(item: VisualMediaItem, idx: number): DigestiveHi
     specimenScopeNote:
       item.description ||
       'Imported from PharmaLab Visual Library. Annotate and review directly inside the Virtual Microscope.',
-    imageUrl: item.assetUrl || item.remoteUrl || '',
-    fullResolutionUrl: item.remoteUrl || item.assetUrl || '',
+    imageUrl: resolvedImgUrl || item.assetUrl || item.remoteUrl || '',
+    fullResolutionUrl: item.remoteUrl || resolvedImgUrl || item.assetUrl || '',
     sourceUrl: item.sourceUrl || '',
     width: item.width || 1200,
     height: item.height || 900,
     creator: item.creator || 'User Upload',
-    license: item.license || 'User Provided',
+    license: item.license || 'License Unverified',
     licenseUrl: '',
-    attribution: item.attribution || `${item.sourceName} · ${item.license}`,
-    verificationStatus: 'source_verified',
+    attribution: item.attribution || `${item.sourceName} · ${item.license || 'License Unverified'}`,
+    verificationStatus: 'user_imported',
     tissueIdentificationGuide:
       item.description || 'User-imported histological slide from the PharmaLab Visual Library.',
     keyMicroscopicStructures:
@@ -129,6 +140,131 @@ function customVisualToSpecimen(item: VisualMediaItem, idx: number): DigestiveHi
   };
 }
 
+function inferHistologySystemFromRecord(rec: SavedResourceRecord): HistologySystemId {
+  const hay = [
+    rec.resource.title,
+    rec.resource.summary,
+    ...rec.resource.tags,
+    ...rec.contexts.map((c) => c.label)
+  ]
+    .join(' ')
+    .toLowerCase();
+  if (/artery|vein|capillary|cardiac|heart|myocard/.test(hay)) return 'cardiovascular';
+  if (/trachea|bronch|alveol|lung|respirat/.test(hay)) return 'respiratory';
+  if (/kidney|renal|glomerul|nephron|bladder|urinary/.test(hay)) return 'urinary';
+  if (/neuron|spinal|cerebel|cerebr|nerve|nervous|brain/.test(hay)) return 'nervous';
+  if (/thyroid|parathyroid|adrenal|pituitary|endocrine/.test(hay)) return 'endocrine';
+  if (/lymph|spleen|thymus|tonsil|immune/.test(hay)) return 'lymphatic';
+  if (/bone|muscle|cartilage|osteon|skeletal|musculoskel/.test(hay)) return 'musculoskeletal';
+  return 'digestive';
+}
+
+function savedRecordToVerifiedSpecimen(
+  rec: SavedResourceRecord,
+  visualItem: VisualMediaItem | undefined,
+  resolvedVisualSrc: string | undefined,
+  idx: number
+): DigestiveHistologySpecimen {
+  const sysId = inferHistologySystemFromRecord(rec);
+  const sysMeta = HISTOLOGY_SYSTEM_BY_ID[sysId] || HISTOLOGY_SYSTEM_META[0];
+  const imgUrl =
+    resolvedVisualSrc ||
+    visualItem?.assetUrl ||
+    visualItem?.remoteUrl ||
+    sanitizeHttpUrl(rec.resource.thumbnailUrl) ||
+    sanitizeHttpUrl(rec.resource.sourceUrl) ||
+    '';
+
+  const annotations = visualItem?.annotations?.length
+    ? visualItem.annotations.map((a, sIdx) => ({
+        ...a,
+        tissueLayer: a.location || 'Verified Imported Region',
+        diagnosticAppearance: a.definition,
+        shortCode: a.shortCode || String(sIdx + 1)
+      }))
+    : (rec.resource.annotationsDraft || []).map((a, sIdx) => ({
+        id: a.id,
+        label: a.label,
+        x: a.x,
+        y: a.y,
+        definition: a.definition,
+        functionRole: 'Annotated imported structure',
+        location: a.location || 'Imported region',
+        tissueLayer: a.location || 'Annotated Region',
+        diagnosticAppearance: a.definition,
+        shortCode: String(sIdx + 1)
+      }));
+
+  return {
+    id: `imported_${rec.id}`,
+    orderIndex: 200 + idx,
+    visualId: visualItem?.id,
+    subjectId: `imported_${rec.id}`,
+    anatomyCatalogId: sysMeta.studyTopicId,
+    systemId: sysId,
+    systemLabel: 'Verified Imported Slide',
+    difficulty: 'moderate',
+    studyTopicId: sysMeta.studyTopicId,
+    studySubjectCode: 'BP104T',
+    organName: rec.resource.title,
+    scientificName: 'Verified Imported Microscopy Slide',
+    regionGroup: 'digestive',
+    tissueName: rec.resource.summary || rec.resource.title,
+    stain:
+      rec.resource.tags.find((t) => /h&e|pas|masson|giemsa|stain/i.test(t)) ||
+      'Source-documented stain',
+    magnificationNote: 'Reviewer-approved imported microscopy slide',
+    specimenScopeNote:
+      rec.resource.summary ||
+      'Imported via Universal Scientific Resource Importer and approved for the Virtual Microscope.',
+    imageUrl: imgUrl,
+    fullResolutionUrl:
+      visualItem?.remoteUrl || sanitizeHttpUrl(rec.resource.sourceUrl) || imgUrl,
+    sourceUrl: sanitizeHttpUrl(rec.resource.sourceUrl) || '',
+    width: visualItem?.width || 1200,
+    height: visualItem?.height || 900,
+    creator: rec.resource.authors[0] || rec.resource.providerName,
+    license:
+      rec.licenseStatus === 'license_unverified'
+        ? 'License Unverified'
+        : rec.resource.license || 'Open Academic License',
+    licenseUrl: '',
+    attribution: `${rec.resource.providerName} · ${
+      rec.licenseStatus === 'license_unverified' ? 'License Unverified' : rec.resource.license
+    }`,
+    verificationStatus: 'source_verified',
+    tissueIdentificationGuide:
+      rec.resource.summary ||
+      'Verified imported specimen integrated from PharmaLab Resource Hub.',
+    keyMicroscopicStructures:
+      annotations.length > 0
+        ? annotations.map((a) => `${a.label}: ${a.definition}`)
+        : ['Inspect cellular architecture across viewport zoom levels.'],
+    histologicalCharacteristics:
+      rec.resource.tags.length > 0 ? rec.resource.tags : ['Verified imported histology plate'],
+    practicalExamPoints: [
+      'Review provenance & licensing metadata in Source & Links.',
+      'Compare tissue morphology against Built-in Verified Atlas specimens.'
+    ],
+    differentialFeatures: [],
+    acceptedSpotAnswers: [rec.resource.title.toLowerCase()],
+    spottingCluePrompt: 'Identify this verified imported microscopy slide.',
+    structures: annotations,
+    spottingQuestions: [],
+    customVisualItem: visualItem
+  };
+}
+
+function getSlideOriginLabel(
+  spec: DigestiveHistologySpecimen
+): 'Built-in Verified Atlas' | 'Verified Imported Slide' | 'User Uploaded (Unverified)' {
+  if (spec.id.startsWith('imported_')) return 'Verified Imported Slide';
+  if (spec.id.startsWith('custom_') || Boolean(spec.customVisualItem)) {
+    return 'User Uploaded (Unverified)';
+  }
+  return 'Built-in Verified Atlas';
+}
+
 function formatTimer(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -145,6 +281,7 @@ export default function DigestiveHistologyWorkspace({
     openPracticalStudio,
     openStudyMode,
     openVisualLibrary,
+    openResourceHub,
     setWorkspaceSection,
     recordActivity
   } = useLibraryNavigation();
@@ -175,6 +312,9 @@ export default function DigestiveHistologyWorkspace({
   const [learnTab, setLearnTab] = useState<LearnPanelTab>('structures');
 
   const [progress, setProgress] = useState(() => loadHistologyProgress());
+  const [verifiedImportedSlides, setVerifiedImportedSlides] = useState<DigestiveHistologySpecimen[]>([]);
+  const [pendingHistologyReviews, setPendingHistologyReviews] = useState<SavedResourceRecord[]>([]);
+  const [showPendingReviewPanel, setShowPendingReviewPanel] = useState(false);
   const [userMicroscopySlides, setUserMicroscopySlides] = useState<DigestiveHistologySpecimen[]>([]);
   const [includeUserSlides, setIncludeUserSlides] = useState(false);
 
@@ -198,28 +338,64 @@ export default function DigestiveHistologyWorkspace({
   const [noteDraft, setNoteDraft] = useState('');
   const [noteSavedFlash, setNoteSavedFlash] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    getAllVisuals()
-      .then((all) => {
-        if (cancelled) return;
-        const customHist = all
-          .filter(
-            (v) =>
-              v.sourceType !== 'built-in' &&
-              v.category === 'microscopy' &&
-              Boolean(v.assetUrl || v.remoteUrl)
-          )
-          .map((item, idx) => customVisualToSpecimen(item, idx));
-        setUserMicroscopySlides(customHist);
-      })
-      .catch(() => {
-        // ignore IndexedDB error
+  const loadCustomAndImportedSlides = useCallback(async () => {
+    try {
+      const all = await getAllVisuals();
+      const visualById = new Map(all.map((v) => [v.id, v]));
+      const hubState = loadResourceHubState();
+
+      const histologyRecords = hubState.savedRecords.filter(
+        (rec) =>
+          rec.resource.universalCategory === 'microscopy_histology' ||
+          rec.resource.resourceType === 'histology_image' ||
+          rec.resource.resourceType === 'microscopy_image'
+      );
+
+      const claimedVisualIds = new Set<string>();
+      const approvedRecords = histologyRecords.filter(
+        (rec) => rec.verificationStatus === 'verified_academic'
+      );
+      const pendingRecords = histologyRecords.filter(
+        (rec) => rec.verificationStatus === 'pending_review'
+      );
+      histologyRecords.forEach((rec) => {
+        if (rec.linkedVisualId) claimedVisualIds.add(rec.linkedVisualId);
       });
-    return () => {
-      cancelled = true;
-    };
+
+      const resolvedApproved = await Promise.all(
+        approvedRecords.map(async (rec, idx) => {
+          const linkedVis = rec.linkedVisualId ? visualById.get(rec.linkedVisualId) : undefined;
+          const resolvedSrc = linkedVis
+            ? (await resolveVisualImageSrc(linkedVis)) || undefined
+            : undefined;
+          return savedRecordToVerifiedSpecimen(rec, linkedVis, resolvedSrc, idx);
+        })
+      );
+
+      const unverifiedVisuals = all.filter(
+        (v) =>
+          v.sourceType !== 'built-in' &&
+          v.category === 'microscopy' &&
+          !claimedVisualIds.has(v.id)
+      );
+      const resolvedUnverified = await Promise.all(
+        unverifiedVisuals.map(async (item, idx) => {
+          const resolvedSrc = (await resolveVisualImageSrc(item)) || undefined;
+          return customVisualToSpecimen(item, idx, resolvedSrc);
+        })
+      );
+
+      setVerifiedImportedSlides(resolvedApproved.filter((s) => Boolean(s.imageUrl)));
+      setPendingHistologyReviews(pendingRecords);
+      setUserMicroscopySlides(resolvedUnverified.filter((s) => Boolean(s.imageUrl)));
+    } catch {
+      // ignore storage errors
+    }
   }, []);
+
+  useEffect(() => {
+    void loadCustomAndImportedSlides();
+  }, [loadCustomAndImportedSlides]);
 
   // Respond to jump targets from Anatomy Explorer, Practical Studio, Study Mode, or Command Palette
   useEffect(() => {
@@ -236,15 +412,29 @@ export default function DigestiveHistologyWorkspace({
         }
       }
     }
-    if (jumpTarget.specimenId && ALL_HISTOLOGY_BY_ID[jumpTarget.specimenId]) {
-      setSelectedSpecimenId(jumpTarget.specimenId);
-      setActiveViewId('primary');
-      setSelectedStructureId(null);
-      setSpotRevealed(false);
-      setSpotFeedback(null);
-      setTypedGuess('');
-      setSelectedMcqOrganChoice(null);
-      setSelectedStructureChoice(null);
+    if (jumpTarget.specimenId) {
+      const strippedVisualId = jumpTarget.specimenId.replace(/^custom_/, '');
+      const matchedVerified = verifiedImportedSlides.find(
+        (s) => s.id === jumpTarget.specimenId || s.visualId === strippedVisualId
+      );
+      const matchedCustom = userMicroscopySlides.find(
+        (s) => s.id === jumpTarget.specimenId || s.visualId === strippedVisualId
+      );
+      const resolvedId = ALL_HISTOLOGY_BY_ID[jumpTarget.specimenId]
+        ? jumpTarget.specimenId
+        : matchedVerified?.id || matchedCustom?.id || null;
+
+      if (resolvedId) {
+        if (matchedCustom) setIncludeUserSlides(true);
+        setSelectedSpecimenId(resolvedId);
+        setActiveViewId('primary');
+        setSelectedStructureId(null);
+        setSpotRevealed(false);
+        setSpotFeedback(null);
+        setTypedGuess('');
+        setSelectedMcqOrganChoice(null);
+        setSelectedStructureChoice(null);
+      }
     }
     if (jumpTarget.comparisonId) {
       setActiveComparisonId(jumpTarget.comparisonId);
@@ -261,6 +451,23 @@ export default function DigestiveHistologyWorkspace({
   ]);
 
   useEffect(() => {
+    if (!jumpTarget?.specimenId || ALL_HISTOLOGY_BY_ID[jumpTarget.specimenId]) return;
+    const strippedVisualId = jumpTarget.specimenId.replace(/^custom_/, '');
+    const matchedVerified = verifiedImportedSlides.find(
+      (s) => s.id === jumpTarget.specimenId || s.visualId === strippedVisualId
+    );
+    const matchedCustom = userMicroscopySlides.find(
+      (s) => s.id === jumpTarget.specimenId || s.visualId === strippedVisualId
+    );
+    if (matchedVerified) {
+      setSelectedSpecimenId(matchedVerified.id);
+    } else if (matchedCustom) {
+      setIncludeUserSlides(true);
+      setSelectedSpecimenId(matchedCustom.id);
+    }
+  }, [jumpTarget?.specimenId, jumpTarget?.nonce, verifiedImportedSlides, userMicroscopySlides]);
+
+  useEffect(() => {
     if (initialSpecimenId && ALL_HISTOLOGY_BY_ID[initialSpecimenId]) {
       setSelectedSpecimenId(initialSpecimenId);
       setActiveViewId('primary');
@@ -269,11 +476,15 @@ export default function DigestiveHistologyWorkspace({
   }, [initialSpecimenId, navNonce]);
 
   const allSpecimens = useMemo(() => {
-    if (mode === 'spot' || !includeUserSlides || userMicroscopySlides.length === 0) {
+    if (mode === 'spot') {
       return ALL_HISTOLOGY_SPECIMENS;
     }
-    return [...ALL_HISTOLOGY_SPECIMENS, ...userMicroscopySlides];
-  }, [mode, includeUserSlides, userMicroscopySlides]);
+    return [
+      ...ALL_HISTOLOGY_SPECIMENS,
+      ...verifiedImportedSlides,
+      ...(includeUserSlides ? userMicroscopySlides : [])
+    ];
+  }, [mode, verifiedImportedSlides, includeUserSlides, userMicroscopySlides]);
 
   const visibleTraySpecimens = useMemo(() => {
     let list = allSpecimens;
@@ -675,6 +886,46 @@ export default function DigestiveHistologyWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {pendingHistologyReviews.length > 0 && mode !== 'spot' && (
+            <button
+              type="button"
+              onClick={() => setShowPendingReviewPanel((v) => !v)}
+              className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${
+                showPendingReviewPanel
+                  ? 'bg-amber-600 border-amber-600 text-white'
+                  : 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Pending Review ({pendingHistologyReviews.length})</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              openResourceHub({
+                tab: 'import',
+                resourceType: 'histology_image',
+                category: 'microscopy_histology',
+                query: currentSpecimen.organName,
+                context: {
+                  id: `specimen:${currentSpecimen.id}`,
+                  kind: 'histology_specimen',
+                  label: `${currentSpecimen.organName} (${currentSystemMeta.shortLabel})`,
+                  departmentId: 'anatomy',
+                  moduleId: 'histology',
+                  specimenId: currentSpecimen.id,
+                  subjectCode: currentSpecimen.studySubjectCode || 'BP104T'
+                }
+              })
+            }
+            className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-emerald-500/50 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <PlusCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Add Slide / Resource</span>
+          </button>
+
           <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
             <button
               type="button"
@@ -715,6 +966,91 @@ export default function DigestiveHistologyWorkspace({
           </div>
         </div>
       </section>
+
+      {showPendingReviewPanel && pendingHistologyReviews.length > 0 && mode !== 'spot' && (
+        <section className="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Pending Histology Slide Verification ({pendingHistologyReviews.length})
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Imported slides remain separated from Spotting Exam and marked Pending Review until an academic reviewer approves or rejects them.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPendingReviewPanel(false)}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white"
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {pendingHistologyReviews.map((rec) => {
+              const safeThumb = sanitizeHttpUrl(rec.resource.thumbnailUrl || rec.resource.sourceUrl);
+              return (
+                <div
+                  key={rec.id}
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-3 text-xs"
+                >
+                  {safeThumb && (
+                    <img
+                      src={safeThumb}
+                      alt={rec.resource.title}
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                      className="w-16 h-16 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p className="font-bold text-slate-900 dark:text-white truncate">
+                      {rec.resource.title}
+                    </p>
+                    <p className="text-slate-500 dark:text-slate-400">
+                      {rec.resource.providerName} ·{' '}
+                      {rec.licenseStatus === 'license_unverified' ? 'License Unverified' : rec.resource.license}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateSavedVerificationStatus(
+                            rec.id,
+                            'verified_academic',
+                            'Approved inside Virtual Histology Microscope'
+                          );
+                          void loadCustomAndImportedSlides();
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+                      >
+                        Approve for Atlas
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateSavedVerificationStatus(
+                            rec.id,
+                            'rejected',
+                            'Rejected inside Virtual Histology Microscope'
+                          );
+                          void loadCustomAndImportedSlides();
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {mode === 'compare' ? (
         <TissueComparisonLab
@@ -844,8 +1180,14 @@ export default function DigestiveHistologyWorkspace({
                           : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                       }`}
                     >
-                      + User Slides ({userMicroscopySlides.length})
+                      + User Uploaded (Unverified) ({userMicroscopySlides.length})
                     </button>
+                  )}
+
+                  {verifiedImportedSlides.length > 0 && (
+                    <span className="px-2 py-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-mono">
+                      +{verifiedImportedSlides.length} Verified Imported
+                    </span>
                   )}
                 </div>
               ) : (
@@ -1131,6 +1473,17 @@ export default function DigestiveHistologyWorkspace({
                   <>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span
+                        className={`px-1.5 py-0.5 rounded border text-[10px] font-mono font-semibold shrink-0 ${
+                          getSlideOriginLabel(currentSpecimen) === 'Verified Imported Slide'
+                            ? 'bg-cyan-500/10 border-cyan-500/40 text-cyan-700 dark:text-cyan-300'
+                            : getSlideOriginLabel(currentSpecimen) === 'User Uploaded (Unverified)'
+                              ? 'bg-amber-500/10 border-amber-500/40 text-amber-800 dark:text-amber-300'
+                              : 'bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                        }`}
+                      >
+                        {getSlideOriginLabel(currentSpecimen)}
+                      </span>
                       <span className="truncate">
                         {activeSecondary
                           ? activeSecondary.attribution ||
@@ -1163,7 +1516,7 @@ export default function DigestiveHistologyWorkspace({
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline font-medium whitespace-nowrap"
                         >
-                          <span>Wikimedia Record</span>
+                          <span>Source Record</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
@@ -1371,6 +1724,9 @@ export default function DigestiveHistologyWorkspace({
                             Authentic Specimen &amp; Licensing Metadata
                           </h2>
                           <div className="grid grid-cols-1 gap-1.5 text-slate-700 dark:text-slate-300">
+                            <p>
+                              <strong>Slide Origin:</strong> {getSlideOriginLabel(currentSpecimen)}
+                            </p>
                             <p>
                               <strong>System:</strong> {currentSystemMeta.label}
                             </p>

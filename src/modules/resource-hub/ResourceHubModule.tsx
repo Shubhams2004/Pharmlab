@@ -6,45 +6,65 @@ import {
   BookOpen,
   Box,
   CheckCircle2,
+  Clock,
   Compass,
   Download,
   ExternalLink,
   Eye,
   FileText,
   Filter,
+  FolderKanban,
   Globe,
+  History,
   Images,
   Library,
   Loader2,
+  Microscope,
   RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
+  Upload,
   WifiOff,
-  X
+  X,
+  XCircle
 } from 'lucide-react';
 import { useLibraryNavigation } from '../../context/LibraryNavigationContext';
 import Academic3DContentPanel from '../assets-3d/Academic3DContentPanel';
-import { mapWorkspaceDeptToBPharmDept } from '../assets-3d/types';
+import { getAll3DAssets } from '../assets-3d/asset3dDb';
+import { Asset3DItem, mapWorkspaceDeptToBPharmDept } from '../assets-3d/types';
 import { deleteBook, getAllBooks } from '../knowledge-library/libraryDb';
 import { LibraryBookMeta } from '../knowledge-library/types';
 import { DiscoverySourceFilter } from '../visual-library/openAccessDiscovery';
 import { VisualMediaItem } from '../visual-library/types';
 import { deleteVisual, getAllVisuals } from '../visual-library/visualDb';
+import ResourceDetailsDrawer from './ResourceDetailsDrawer';
 import ResourceImportModal from './ResourceImportModal';
+import UniversalImportPanel from './UniversalImportPanel';
+import {
+  buildPortalSearchUrl,
+  CLIENT_VS_BACKEND_CAPABILITIES,
+  CURATED_PORTAL_CONNECTORS,
+  curatedPortalToScientificResource
+} from './providers/curatedRepositories';
 import { discoverScientificResources } from './providers/discoverResources';
 import { PROVIDER_BY_ID, PROVIDER_REGISTRY } from './providers/registry';
 import { searchVisualProviders } from './providers/visualProvidersAdapter';
+import { deleteDatasetAsset, getAllDatasetAssets } from './resourceAssetDb';
 import {
   addRecentSearchQuery,
+  clearImportHistory,
   detectDuplicateResource,
   loadResourceHubState,
   removeSavedResourceRecord,
   setProviderEnabled,
-  upsertSavedResourceRecord
+  updateSavedVerificationStatus,
+  upsertSavedResourceRecord,
+  buildUnifiedResourceIndex
 } from './resourceHubStorage';
 import {
   AcademicContextRef,
+  AcquisitionMethod,
   ImportStatus,
   PublicationDateWindow,
   ResourceHubTab,
@@ -53,14 +73,22 @@ import {
   ResourceType,
   SavedResourceRecord,
   ScientificResourceItem,
+  StoredDatasetAsset,
+  UnifiedResourceEntry,
+  UniversalResourceCategory,
+  VerificationStatus,
   VisualDiscoveryCategoryId
 } from './types';
 import {
+  ACQUISITION_METHOD_LABELS,
   ALL_RESOURCE_TYPES,
   DISCOVER_SEARCH_SUGGESTIONS,
   formatAuthorsLine,
   RESOURCE_TYPE_LABELS,
   sanitizeHttpUrl,
+  UNIVERSAL_CATEGORY_LABEL_BY_ID,
+  UNIVERSAL_RESOURCE_CATEGORIES,
+  VERIFICATION_STATUS_LABELS,
   VISUAL_DISCOVERY_CATEGORIES
 } from './utils';
 
@@ -68,6 +96,7 @@ export interface ResourceHubModuleProps {
   initialQuery?: string | null;
   initialTab?: ResourceHubTab | null;
   initialResourceType?: ResourceType | null;
+  initialCategory?: UniversalResourceCategory | null;
   initialContext?: AcademicContextRef | null;
   navNonce?: number;
 }
@@ -112,6 +141,7 @@ export default function ResourceHubModule({
   initialQuery,
   initialTab,
   initialResourceType,
+  initialCategory,
   initialContext,
   navNonce = 0
 }: ResourceHubModuleProps) {
@@ -119,6 +149,7 @@ export default function ResourceHubModule({
     openKnowledgeLibrary,
     openVisualLibrary,
     openAsset3DEngine,
+    openHistologyLab,
     navigateToModule,
     setWorkspaceSection
   } = useLibraryNavigation();
@@ -127,6 +158,8 @@ export default function ResourceHubModule({
   const [hubState, setHubState] = useState(() => loadResourceHubState());
   const [books, setBooks] = useState<LibraryBookMeta[]>([]);
   const [visuals, setVisuals] = useState<VisualMediaItem[]>([]);
+  const [assets3d, setAssets3d] = useState<Asset3DItem[]>([]);
+  const [datasets, setDatasets] = useState<StoredDatasetAsset[]>([]);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -152,6 +185,18 @@ export default function ResourceHubModule({
   const activeSearchAbortRef = useRef<AbortController | null>(null);
   const handledNonceRef = useRef<number>(-1);
 
+  // 9-Category Unified Browser state
+  const [categoryFilter, setCategoryFilter] = useState<'all' | UniversalResourceCategory>(
+    initialCategory || 'all'
+  );
+  const [categorySearch, setCategorySearch] = useState('');
+  const [categoryMethodFilter, setCategoryMethodFilter] = useState<'all' | AcquisitionMethod>('all');
+  const [categoryVerificationFilter, setCategoryVerificationFilter] = useState<'all' | VerificationStatus>('all');
+  const [detailsEntry, setDetailsEntry] = useState<UnifiedResourceEntry | null>(null);
+
+  // Connected Portals search helper
+  const [portalQuery, setPortalQuery] = useState('');
+
   // Visual Discovery state
   const [visualCategory, setVisualCategory] = useState<VisualDiscoveryCategoryId>('all');
   const [visualQuery, setVisualQuery] = useState('Human nephron anatomy');
@@ -172,9 +217,16 @@ export default function ResourceHubModule({
 
   const refreshLocalLibraries = useCallback(async () => {
     try {
-      const [loadedBooks, loadedVisuals] = await Promise.all([getAllBooks(), getAllVisuals()]);
+      const [loadedBooks, loadedVisuals, loaded3d, loadedDatasets] = await Promise.all([
+        getAllBooks(),
+        getAllVisuals(),
+        getAll3DAssets(),
+        getAllDatasetAssets()
+      ]);
       setBooks(loadedBooks);
       setVisuals(loadedVisuals);
+      setAssets3d(loaded3d);
+      setDatasets(loadedDatasets);
     } catch {
       // ignore IndexedDB errors
     }
@@ -199,8 +251,11 @@ export default function ResourceHubModule({
   useEffect(() => {
     const labelMap: Record<ResourceHubTab, string> = {
       discover: 'Discover',
+      categories: '9-Category Browser',
+      import: 'Import & Upload',
       visuals: 'Visual Discovery',
-      sources: 'Trusted Sources',
+      sources: 'Connected Sources',
+      review: 'Review & History',
       saved: 'Saved & Imported'
     };
     setWorkspaceSection('Scientific Resource Hub', labelMap[activeTab]);
@@ -307,9 +362,10 @@ export default function ResourceHubModule({
     if (initialTab) setActiveTab(initialTab);
     if (initialContext) setActiveContext(initialContext);
     if (initialResourceType) setSelectedTypeFilter(initialResourceType);
+    if (initialCategory) setCategoryFilter(initialCategory);
 
     const q = (initialQuery || '').trim();
-    if (q.length >= 2) {
+    if (q.length >= 2 && initialTab !== 'import' && initialTab !== 'categories') {
       if (initialTab === 'visuals') {
         setVisualQuery(q);
         void executeVisualSearch(q);
@@ -323,6 +379,7 @@ export default function ResourceHubModule({
   }, [
     executeDiscoverSearch,
     executeVisualSearch,
+    initialCategory,
     initialContext,
     initialQuery,
     initialResourceType,
@@ -334,6 +391,7 @@ export default function ResourceHubModule({
     const initialContexts = activeContext ? [activeContext] : [];
     const { state } = upsertSavedResourceRecord(item, {
       status: 'saved_reference',
+      acquisitionMethod: item.accessType === 'external_portal' ? 'connect' : 'link',
       destination: 'reference_list',
       contexts: initialContexts,
       topics: activeContext ? [activeContext.label, ...item.topics] : item.topics
@@ -347,6 +405,7 @@ export default function ResourceHubModule({
       try {
         if (rec.linkedBookId) await deleteBook(rec.linkedBookId);
         if (rec.linkedVisualId) await deleteVisual(rec.linkedVisualId);
+        if (rec.linkedDatasetId) await deleteDatasetAsset(rec.linkedDatasetId);
       } catch {
         // ignore missing item in IndexedDB
       }
@@ -355,6 +414,56 @@ export default function ResourceHubModule({
     await refreshLocalLibraries();
     setToastNotice(`Removed "${rec.resource.title}" from Resource Hub.`);
   };
+
+  const handleUpdateVerification = (
+    recordId: string,
+    nextStatus: VerificationStatus,
+    reviewNote?: string
+  ) => {
+    const nextState = updateSavedVerificationStatus(recordId, nextStatus, reviewNote);
+    setHubState(nextState);
+    if (detailsEntry?.savedRecordId === recordId) {
+      setDetailsEntry((prev) => (prev ? { ...prev, verificationStatus: nextStatus } : null));
+    }
+    setToastNotice(`Updated resource verification to ${VERIFICATION_STATUS_LABELS[nextStatus]}.`);
+  };
+
+  const unifiedEntries = useMemo(
+    () =>
+      buildUnifiedResourceIndex({
+        books,
+        visuals,
+        assets3d,
+        datasets,
+        savedRecords: hubState.savedRecords
+      }),
+    [books, visuals, assets3d, datasets, hubState.savedRecords]
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts: Partial<Record<UniversalResourceCategory, number>> = {};
+    for (const e of unifiedEntries) {
+      counts[e.universalCategory] = (counts[e.universalCategory] || 0) + 1;
+    }
+    return counts;
+  }, [unifiedEntries]);
+
+  const filteredUnifiedEntries = useMemo(() => {
+    const q = categorySearch.trim().toLowerCase();
+    return unifiedEntries.filter((e) => {
+      if (categoryFilter !== 'all' && e.universalCategory !== categoryFilter) return false;
+      if (categoryMethodFilter !== 'all' && e.acquisitionMethod !== categoryMethodFilter) return false;
+      if (categoryVerificationFilter !== 'all' && e.verificationStatus !== categoryVerificationFilter) return false;
+      if (!q) return true;
+      const hay = `${e.title} ${e.subtitle} ${e.description} ${e.sourceName} ${e.topics.join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [unifiedEntries, categoryFilter, categoryMethodFilter, categoryVerificationFilter, categorySearch]);
+
+  const pendingReviewRecords = useMemo(
+    () => hubState.savedRecords.filter((r) => r.verificationStatus === 'pending_review'),
+    [hubState.savedRecords]
+  );
 
   const filteredSavedRecords = useMemo(() => {
     const q = savedSearch.trim().toLowerCase();
@@ -377,8 +486,15 @@ export default function ResourceHubModule({
   }, [hubState.savedRecords, savedSearch, savedStatusFilter, savedTypeFilter]);
 
   const getResourceDisplayState = (item: ScientificResourceItem) => {
-    const dup = detectDuplicateResource(item, books, visuals, hubState.savedRecords);
-    if (dup.existingBookId || dup.existingVisualId) {
+    const dup = detectDuplicateResource(
+      item,
+      books,
+      visuals,
+      hubState.savedRecords,
+      assets3d,
+      datasets
+    );
+    if (dup.existingBookId || dup.existingVisualId || dup.existingAsset3dId || dup.existingDatasetId) {
       return {
         status: 'imported' as ImportStatus,
         dup
@@ -397,7 +513,10 @@ export default function ResourceHubModule({
   };
 
   const enabledProviderCount = useMemo(
-    () => Object.values(hubState.enabledProviders).filter(Boolean).length,
+    () =>
+      PROVIDER_REGISTRY.filter(
+        (p) => p.accessMode === 'live_cors_api' && hubState.enabledProviders[p.id]
+      ).length,
     [hubState.enabledProviders]
   );
 
@@ -407,46 +526,54 @@ export default function ResourceHubModule({
       <header className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm dark:shadow-none space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="space-y-1.5 max-w-3xl">
-            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              Open-Access Biomedical &amp; Pharmaceutical Gateway · {enabledProviderCount} Active Sources
+            <p className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+              Universal Scientific Resource Connector · <span className="tabular-nums">{enabledProviderCount}</span> Live APIs · <span className="tabular-nums">{unifiedEntries.length}</span> Unified Items
             </p>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Scientific Resource Hub
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Search peer-reviewed papers, open textbooks, reference chapters, and reusable scientific illustrations across trusted repositories, then organize and attach them directly to PharmaLab departments and anatomy structures.
+              Discover peer-reviewed papers, open textbooks, histology micrographs, 3D models, videos, and CSV/JSON datasets — or import via URL/upload into PharmaLab&rsquo;s 9-category unified registry with license verification.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => setActiveTab('import')}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Import URL / Upload File</span>
+            </button>
+            <button
+              type="button"
               onClick={() => openVisualLibrary()}
-              className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap font-mono tabular-nums"
             >
               <Images className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Visual Library ({visuals.length})</span>
+              <span>Visuals ({visuals.length})</span>
             </button>
             <button
               type="button"
               onClick={() => openKnowledgeLibrary()}
-              className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap font-mono tabular-nums"
             >
               <Library className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>PDF Library ({books.length})</span>
+              <span>PDFs ({books.length})</span>
             </button>
             <button
               type="button"
               onClick={() =>
                 openAsset3DEngine({
-                  tab: 'discover',
+                  tab: 'library',
                   query: query.trim() || undefined
                 })
               }
-              className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap font-mono tabular-nums"
             >
               <Box className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>3D Discovery</span>
+              <span>3D ({assets3d.length})</span>
             </button>
           </div>
         </div>
@@ -459,9 +586,18 @@ export default function ResourceHubModule({
         >
           {[
             { id: 'discover', label: 'Discover', icon: Search },
+            { id: 'categories', label: `Browse Categories (${unifiedEntries.length})`, icon: FolderKanban },
+            { id: 'import', label: 'Import / Upload', icon: Upload },
             { id: 'visuals', label: 'Visual Discovery', icon: Images },
-            { id: 'sources', label: `Sources (${PROVIDER_REGISTRY.length})`, icon: Globe },
-            { id: 'saved', label: `Saved & Imported (${hubState.savedRecords.length})`, icon: Bookmark }
+            { id: 'sources', label: `Connected Sources (${PROVIDER_REGISTRY.length})`, icon: Globe },
+            {
+              id: 'review',
+              label: pendingReviewRecords.length > 0
+                ? `Review & History (${pendingReviewRecords.length} pending)`
+                : `Review & History (${hubState.importHistory.length})`,
+              icon: History
+            },
+            { id: 'saved', label: `Saved & Linked (${hubState.savedRecords.length})`, icon: Bookmark }
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -472,7 +608,7 @@ export default function ResourceHubModule({
                 type="button"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id as ResourceHubTab)}
-                className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 border ${
+                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 border ${
                   active
                     ? 'bg-emerald-600 text-white border-emerald-600'
                     : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -1149,21 +1285,240 @@ export default function ResourceHubModule({
         </div>
       )}
 
-      {/* ======================= TAB 3: SOURCES REGISTRY ======================= */}
-      {activeTab === 'sources' && (
-        <div className="space-y-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Trusted Scientific &amp; Educational Source Registry
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-              Every enabled provider executes live public HTTPS queries directly from your browser without mandatory API keys, paywalls, or proxy servers. Toggle sources included in global Discover searches below.
-            </p>
-          </div>
+      {/* ======================= TAB 1B: 9-CATEGORY UNIFIED BROWSER ======================= */}
+      {activeTab === 'categories' && (
+        <div className="space-y-5">
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Unified 9-Category Resource Registry
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                  Single unified view bridging PharmaLab&rsquo;s PDF Knowledge Library, Visual Library, 3D Asset Engine, Datasets, Videos, and Connected Academic Links.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('import')}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Add to Registry</span>
+              </button>
+            </div>
 
+            {/* 9 Category Selector Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('all')}
+                className={`p-3 rounded-xl border text-left transition-colors ${
+                  categoryFilter === 'all'
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:border-emerald-500/40'
+                }`}
+              >
+                <p className="text-xs font-bold">All Categories</p>
+                <p className={`text-xs font-mono tabular-nums mt-0.5 ${categoryFilter === 'all' ? 'text-emerald-100' : 'text-slate-500 dark:text-slate-400'}`}>
+                  {unifiedEntries.length} items
+                </p>
+              </button>
+              {UNIVERSAL_RESOURCE_CATEGORIES.map((cat) => {
+                const count = categoryCounts[cat.id] || 0;
+                const active = categoryFilter === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCategoryFilter(cat.id)}
+                    className={`p-3 rounded-xl border text-left transition-colors ${
+                      active
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:border-emerald-500/40'
+                    }`}
+                  >
+                    <p className="text-xs font-bold truncate">{cat.shortLabel}</p>
+                    <p className={`text-xs font-mono tabular-nums mt-0.5 ${active ? 'text-emerald-100' : 'text-slate-500 dark:text-slate-400'}`}>
+                      {count} {count === 1 ? 'item' : 'items'}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Search & Governance Filters */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                type="text"
+                value={categorySearch}
+                onChange={(e) => setCategorySearch(e.target.value)}
+                placeholder="Filter by title, topic, source, or keyword..."
+                className="min-h-[40px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white"
+              />
+              <select
+                aria-label="Filter by acquisition method"
+                value={categoryMethodFilter}
+                onChange={(e) => setCategoryMethodFilter(e.target.value as 'all' | AcquisitionMethod)}
+                className="min-h-[40px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white"
+              >
+                <option value="all">All Acquisition Methods</option>
+                {(Object.keys(ACQUISITION_METHOD_LABELS) as AcquisitionMethod[]).map((m) => (
+                  <option key={m} value={m}>
+                    {ACQUISITION_METHOD_LABELS[m]}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Filter by verification status"
+                value={categoryVerificationFilter}
+                onChange={(e) => setCategoryVerificationFilter(e.target.value as 'all' | VerificationStatus)}
+                className="min-h-[40px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white"
+              >
+                <option value="all">All Verification Statuses</option>
+                {(Object.keys(VERIFICATION_STATUS_LABELS) as VerificationStatus[]).map((v) => (
+                  <option key={v} value={v}>
+                    {VERIFICATION_STATUS_LABELS[v]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </section>
+
+          {filteredUnifiedEntries.length === 0 ? (
+            <div className="py-12 px-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-center space-y-2">
+              <p className="text-base font-bold text-slate-900 dark:text-white">
+                No resources in this category view yet
+              </p>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                Use Import / Upload or Discover to add books, histology slides, videos, datasets, or 3D models.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredUnifiedEntries.slice(0, 60).map((entry) => (
+                <article
+                  key={entry.id}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
+                        {UNIVERSAL_CATEGORY_LABEL_BY_ID[entry.universalCategory]}
+                      </span>
+                      <span
+                        className={`font-semibold ${
+                          entry.verificationStatus === 'verified_academic'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : entry.verificationStatus === 'pending_review'
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {VERIFICATION_STATUS_LABELS[entry.verificationStatus]}
+                      </span>
+                    </div>
+
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white line-clamp-2">
+                      {entry.title}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {entry.subtitle} · {ACQUISITION_METHOD_LABELS[entry.acquisitionMethod]}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                      {entry.description}
+                    </p>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                    <span
+                      className={`truncate ${
+                        entry.licenseStatus === 'license_unverified'
+                          ? 'text-amber-700 dark:text-amber-300 font-medium'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {entry.license}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDetailsEntry(entry)}
+                      className="min-h-[34px] px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 text-slate-800 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-300 font-semibold inline-flex items-center gap-1 shrink-0"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Inspect</span>
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ======================= TAB 1C: IMPORT / UPLOAD WORKBENCH ======================= */}
+      {activeTab === 'import' && (
+        <UniversalImportPanel
+          activeContext={activeContext}
+          initialResourceType={initialResourceType}
+          existingBooks={books}
+          existingVisuals={visuals}
+          existingAssets3d={assets3d}
+          existingDatasets={datasets}
+          savedRecords={hubState.savedRecords}
+          onCompleted={async (summary) => {
+            setToastNotice(summary.message);
+            await refreshLocalLibraries();
+          }}
+        />
+      )}
+
+      {/* ======================= TAB 3: CONNECTED SOURCES & LIMITATIONS ======================= */}
+      {activeTab === 'sources' && (
+        <div className="space-y-6">
+          {/* Transparent Client vs Backend Architecture Notice */}
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                Connected Scientific Sources &amp; Repository Architecture
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                PharmaLab clearly separates repositories that support live browser CORS queries from curated university/OER portals that restrict automated scraping or require backend proxy services.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/25 space-y-2">
+                <p className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Works Directly in Client Browser (Live Now)</span>
+                </p>
+                <ul className="space-y-1.5 text-slate-700 dark:text-slate-300 list-disc pl-4">
+                  {CLIENT_VS_BACKEND_CAPABILITIES.worksDirectlyInBrowser.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/25 space-y-2">
+                <p className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>Requires Server-Side Backend Proxy / Tile Server</span>
+                </p>
+                <ul className="space-y-1.5 text-slate-700 dark:text-slate-300 list-disc pl-4">
+                  {CLIENT_VS_BACKEND_CAPABILITIES.requiresBackendProxyOrServer.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          {/* Live CORS Search Providers + Connected Modules */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {PROVIDER_REGISTRY.map((provider) => {
               const enabled = Boolean(hubState.enabledProviders[provider.id]);
+              const isLiveApi = provider.accessMode === 'live_cors_api';
               return (
                 <article
                   key={provider.id}
@@ -1172,66 +1527,320 @@ export default function ResourceHubModule({
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                          {provider.baseDomain} · CORS Search Live
+                        <p className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                          {provider.baseDomain} ·{' '}
+                          {isLiveApi
+                            ? 'Live CORS API'
+                            : provider.accessMode === 'portal_connect'
+                              ? 'Portal Connector (No API Scrape)'
+                              : 'Direct Intake Pipeline'}
                         </p>
                         <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mt-0.5">
                           {provider.name}
                         </h3>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setHubState(setProviderEnabled(provider.id, !enabled))}
-                        aria-pressed={enabled}
-                        className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
-                          enabled
-                            ? 'bg-emerald-600 text-white border-emerald-600'
-                            : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-                        }`}
-                      >
-                        {enabled ? 'Enabled' : 'Disabled'}
-                      </button>
+                      {isLiveApi && (
+                        <button
+                          type="button"
+                          onClick={() => setHubState(setProviderEnabled(provider.id, !enabled))}
+                          aria-pressed={enabled}
+                          className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+                            enabled
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          {enabled ? 'Enabled' : 'Disabled'}
+                        </button>
+                      )}
                     </div>
 
                     <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                       {provider.description}
                     </p>
 
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      <strong className="text-slate-700 dark:text-slate-300">Types: </strong>
-                      {provider.supportedTypes.map((t) => RESOURCE_TYPE_LABELS[t]).join(' · ')}
-                    </p>
-
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                      <strong className="text-slate-800 dark:text-slate-200">Browser Import Behavior: </strong>
-                      {provider.directBrowserPdfImportNote}
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed space-y-1">
+                      <p>
+                        <strong className="text-slate-800 dark:text-slate-200">Integration Mode: </strong>
+                        {provider.directBrowserPdfImportNote}
+                      </p>
+                      {provider.apiOrCorsLimitationNote && (
+                        <p className="text-amber-800 dark:text-amber-300">
+                          <strong>Limitation: </strong>
+                          {provider.apiOrCorsLimitationNote}
+                        </p>
+                      )}
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                    <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>No API key required</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('discover');
-                        setSelectedSourceFilter(provider.id);
-                        const sample = provider.id === 'pubchem' ? 'Aspirin' : 'Nephron';
-                        setQuery(sample);
-                        void executeDiscoverSearch(sample, { source: provider.id });
-                      }}
-                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap"
-                    >
-                      <span>Query {provider.shortName}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+                    {provider.homepageUrl ? (
+                      <a
+                        href={provider.homepageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline inline-flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Official Portal</span>
+                      </a>
+                    ) : (
+                      <span className="text-xs text-slate-500 dark:text-slate-400">Built-in Intake</span>
+                    )}
+
+                    {isLiveApi ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('discover');
+                          setSelectedSourceFilter(provider.id);
+                          const sample = provider.id === 'pubchem' ? 'Aspirin' : 'Nephron';
+                          setQuery(sample);
+                          void executeDiscoverSearch(sample, { source: provider.id });
+                        }}
+                        className="min-h-[36px] px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <span>Query {provider.shortName}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    ) : provider.id === 'direct_url_upload' ? (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('import')}
+                        className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <span>Open Importer</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    ) : null}
                   </div>
                 </article>
               );
             })}
           </div>
+
+          {/* Curated Non-API Histology & OER Portal Directory */}
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                  Histology Guide, University Atlases &amp; Open Educational Portals
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Launch official deep-searches or connect these academic collections cleanly to PharmaLab without unauthorized scraping.
+                </p>
+              </div>
+              <input
+                type="text"
+                value={portalQuery}
+                onChange={(e) => setPortalQuery(e.target.value)}
+                placeholder="Term for portal deep-search (e.g. ileum, kidney)..."
+                className="min-h-[38px] sm:w-72 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {CURATED_PORTAL_CONNECTORS.map((portal) => {
+                const searchHref = buildPortalSearchUrl(portal, portalQuery);
+                return (
+                  <div
+                    key={portal.id}
+                    className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                        {portal.institution}
+                      </p>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {portal.title}
+                      </h4>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        {portal.description}
+                      </p>
+                      <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                        {portal.accessLimitationNote}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
+                      <a
+                        href={searchHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[34px] px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>{portalQuery.trim() ? `Search "${portalQuery.trim()}"` : 'Open Portal'}</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickSaveReference(curatedPortalToScientificResource(portal))}
+                        className="min-h-[34px] px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold inline-flex items-center gap-1"
+                      >
+                        <Bookmark className="w-3.5 h-3.5" />
+                        <span>Connect to Registry</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ======================= TAB 3B: PENDING VERIFICATION & IMPORT HISTORY ======================= */}
+      {activeTab === 'review' && (
+        <div className="space-y-6">
+          {/* Histology & Uploaded Resource Verification Queue */}
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Microscope className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Pending Verification Queue ({pendingReviewRecords.length})</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+                  Newly imported or uploaded histology micrographs await verification before joining the verified P6 Virtual Microscope Atlas.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openHistologyLab()}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+              >
+                <Microscope className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Open Virtual Microscope</span>
+              </button>
+            </div>
+
+            {pendingReviewRecords.length === 0 ? (
+              <div className="p-6 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+                No histology slides or submissions currently pending verification.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {pendingReviewRecords.map((rec) => {
+                  const matchingEntry = unifiedEntries.find((u) => u.savedRecordId === rec.id) || null;
+                  return (
+                    <div
+                      key={rec.id}
+                      className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <p className="text-xs font-mono text-amber-700 dark:text-amber-300 font-semibold">
+                          Pending Review · {rec.histologySystemId || 'Histology'} · {rec.resource.license || 'License Unverified'}
+                        </p>
+                        <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+                          {rec.resource.title}
+                        </h3>
+                        <p className="text-xs text-slate-600 dark:text-slate-400">
+                          {rec.resource.width ? `${rec.resource.width}×${rec.resource.height} px · ` : ''}
+                          {rec.annotations?.length ? `${rec.annotations.length} annotations · ` : ''}
+                          Attribution: {rec.resource.attribution || 'User Upload'}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {matchingEntry && (
+                          <button
+                            type="button"
+                            onClick={() => setDetailsEntry(matchingEntry)}
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Inspect</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateVerification(rec.id, 'verified_academic', 'Approved for P6 Histology Lab')
+                          }
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Approve to Histology</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateVerification(rec.id, 'rejected', 'Rejected in review')}
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs font-semibold inline-flex items-center gap-1"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>Reject</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Import History & Failed Imports Log */}
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Clock className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Import History &amp; Diagnostics Log ({hubState.importHistory.length})</span>
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Tracks recently imported files, successful URL/embed connectors, pending reviews, WSI external references, and CORS-blocked attempts.
+                </p>
+              </div>
+              {hubState.importHistory.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHubState(clearImportHistory());
+                    setToastNotice('Cleared import history log.');
+                  }}
+                  className="text-xs font-semibold text-slate-500 hover:text-rose-600 dark:hover:text-rose-400"
+                >
+                  Clear Log
+                </button>
+              )}
+            </div>
+
+            {hubState.importHistory.length === 0 ? (
+              <div className="p-6 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+                No import pipeline events recorded yet.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+                {hubState.importHistory.map((h) => (
+                  <div
+                    key={h.id}
+                    className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        {new Date(h.timestamp).toLocaleString()} · {h.stage} · {ACQUISITION_METHOD_LABELS[h.acquisitionMethod]}
+                      </p>
+                      <p className="font-bold text-slate-900 dark:text-white truncate">{h.title}</p>
+                      <p className="text-slate-600 dark:text-slate-400">{h.message}</p>
+                      {h.errorDetail && (
+                        <p className="text-rose-700 dark:text-rose-300 font-medium">{h.errorDetail}</p>
+                      )}
+                    </div>
+                    <span
+                      className={`font-semibold whitespace-nowrap shrink-0 ${
+                        h.status === 'success'
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : h.status === 'pending_review' || h.status === 'blocked_cors' || h.status === 'wsi_external_only'
+                            ? 'text-amber-700 dark:text-amber-300'
+                            : 'text-rose-700 dark:text-rose-300'
+                      }`}
+                    >
+                      {h.status.replace(/_/g, ' ').toUpperCase()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       )}
 
@@ -1596,6 +2205,29 @@ export default function ResourceHubModule({
           }}
         />
       )}
+
+      {/* Detailed Unified Resource Drawer */}
+      <ResourceDetailsDrawer
+        entry={detailsEntry}
+        onClose={() => setDetailsEntry(null)}
+        onUpdateVerification={(recordId, status, note) => handleUpdateVerification(recordId, status, note)}
+        onOpenBook={(bookId) => {
+          setDetailsEntry(null);
+          openKnowledgeLibrary({ bookId });
+        }}
+        onOpenVisual={(visualId) => {
+          setDetailsEntry(null);
+          openVisualLibrary({ visualId });
+        }}
+        onOpen3D={(assetId) => {
+          setDetailsEntry(null);
+          openAsset3DEngine({ assetId });
+        }}
+        onOpenHistology={(specimenId) => {
+          setDetailsEntry(null);
+          openHistologyLab({ specimenId });
+        }}
+      />
     </div>
   );
 }

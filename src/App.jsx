@@ -72,6 +72,7 @@ export default function App() {
     query: null,
     tab: null,
     resourceType: null,
+    category: null,
     context: null,
     nonce: 0
   });
@@ -395,6 +396,7 @@ export default function App() {
         query: opts.query ?? null,
         tab: opts.tab ?? null,
         resourceType: opts.resourceType ?? null,
+        category: opts.category ?? null,
         context: opts.context ?? null,
         nonce: prev.nonce + 1
       }));
@@ -877,6 +879,7 @@ export default function App() {
             initialQuery={resourceJump.query}
             initialTab={resourceJump.tab}
             initialResourceType={resourceJump.resourceType}
+            initialCategory={resourceJump.category}
             initialContext={resourceJump.context}
             navNonce={resourceJump.nonce}
           />

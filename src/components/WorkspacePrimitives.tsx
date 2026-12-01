@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, ChevronDown, ChevronRight, Globe, Images, Microscope } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, Globe, Images, Microscope, PlusCircle } from 'lucide-react';
 import { useLibraryNavigation } from '../context/LibraryNavigationContext';
 import { DepartmentWorkspaceMeta } from '../types/academicArchitecture';
 
@@ -94,6 +94,27 @@ export function DepartmentHeader({
           >
             <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>Find Resources</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              openResourceHub({
+                tab: 'import',
+                query: meta.shortLabel,
+                context: {
+                  id: `dept:${meta.visualDepartmentId}`,
+                  kind: 'department',
+                  label: meta.title,
+                  departmentId: meta.visualDepartmentId,
+                  moduleId: meta.id
+                }
+              })
+            }
+            className="min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <PlusCircle className="w-3.5 h-3.5" />
+            <span>Add Resource</span>
           </button>
         </div>
       </div>

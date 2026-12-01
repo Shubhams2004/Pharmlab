@@ -2,7 +2,12 @@ import React, { createContext, useContext } from 'react';
 import { BPharmDepartmentId } from '../modules/assets-3d/types';
 import { PharmacopoeiaCenterJumpTarget } from '../modules/pharmacopoeia-center/types';
 import { ReferenceNavSection } from '../modules/reference-center/types';
-import { AcademicContextRef, ResourceHubTab, ResourceType } from '../modules/resource-hub/types';
+import {
+  AcademicContextRef,
+  ResourceHubTab,
+  ResourceType,
+  UniversalResourceCategory
+} from '../modules/resource-hub/types';
 import {
   DEFAULT_STUDY_PREFERENCES,
   RecentStudyItem,
@@ -42,6 +47,7 @@ export interface ResourceJumpTarget {
   query?: string | null;
   tab?: ResourceHubTab | null;
   resourceType?: ResourceType | null;
+  category?: UniversalResourceCategory | null;
   context?: AcademicContextRef | null;
   nonce: number;
 }

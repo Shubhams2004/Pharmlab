@@ -12,6 +12,7 @@ import {
   PanelLeftOpen,
   Play,
   Plus,
+  PlusCircle,
   Search,
   Trash2,
   X
@@ -82,7 +83,7 @@ function readSavedStudyPos(): SavedStudyPos | null {
 }
 
 export default function StudyModeModule({ jumpTarget }: StudyModeModuleProps) {
-  const { setWorkspaceSection, recordActivity } = useLibraryNavigation();
+  const { setWorkspaceSection, recordActivity, openResourceHub } = useLibraryNavigation();
 
   const initialPos = useMemo(() => {
     if (jumpTarget?.nonce && jumpTarget.nonce > 0) return null;
@@ -635,6 +636,30 @@ export default function StudyModeModule({ jumpTarget }: StudyModeModuleProps) {
             >
               <Plus className="w-4 h-4" />
               <span>Acquire / Import Syllabus</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                openResourceHub({
+                  tab: 'import',
+                  query: activeTopic?.title || activeSubject?.title || '',
+                  context: activeTopic && activeSubject
+                    ? {
+                        id: `study_topic:${activeTopic.id}`,
+                        kind: 'topic',
+                        label: `${activeSubject.code} · ${activeTopic.title}`,
+                        departmentId:
+                          activeTopic.departmentId === 'python' ? 'python' : activeTopic.departmentId,
+                        subjectCode: activeSubject.code
+                      }
+                    : undefined
+                })
+              }
+              className="min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:border-emerald-500/50 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <PlusCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span>Add Resource</span>
             </button>
           </div>
         </div>

@@ -23,6 +23,7 @@ import {
   Microscope,
   NotebookPen,
   Plus,
+  PlusCircle,
   Search,
   ShieldAlert,
   Sparkles,
@@ -30,6 +31,12 @@ import {
   Wrench
 } from 'lucide-react';
 import { useLibraryNavigation } from '../../context/LibraryNavigationContext';
+import { getAttachedResourcesForContext } from '../resource-hub/resourceHubStorage';
+import {
+  sanitizeHttpUrl,
+  UNIVERSAL_CATEGORY_LABEL_BY_ID,
+  VERIFICATION_STATUS_LABELS
+} from '../resource-hub/utils';
 import { TextbookRetrievalBundle } from '../enrichment-workspace/textbookSearchEngine';
 import { PRACTICAL_CATALOG_ENTRIES } from '../coverage-analyzer/practicalCatalog';
 import { PracticalCatalogEntry, PracticalSemesterId } from '../coverage-analyzer/practicalTypes';
@@ -1129,6 +1136,28 @@ export default function PracticalWorkspaceModule({ jumpTarget }: Props) {
                     className={`w-3.5 h-3.5 ${activeNotebook.bookmarked ? 'fill-current' : ''}`}
                   />
                   <span>{activeNotebook.bookmarked ? 'Bookmarked' : 'Bookmark'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    nav.openResourceHub({
+                      tab: 'import',
+                      query: activeRecord.title,
+                      context: {
+                        id: `practical:${activeRecord.experimentId}`,
+                        kind: 'practical',
+                        label: `${activeRecord.subjectCode} · ${activeRecord.title}`,
+                        subjectCode: activeRecord.subjectCode,
+                        practicalId: activeRecord.experimentId,
+                        moduleId: 'practical_studio'
+                      }
+                    })
+                  }
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 hover:border-emerald-500/60 text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <PlusCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Add Resource</span>
                 </button>
 
                 <button
@@ -2374,13 +2403,34 @@ export default function PracticalWorkspaceModule({ jumpTarget }: Props) {
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             onClick={() => nav.openKnowledgeLibrary({ searchQuery: activeRecord.title })}
                             className="min-h-[34px] px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-700 dark:text-slate-200"
                           >
                             Open PDF Library
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              nav.openResourceHub({
+                                tab: 'import',
+                                query: activeRecord.title,
+                                context: {
+                                  id: `practical:${activeRecord.experimentId}`,
+                                  kind: 'practical',
+                                  label: `${activeRecord.subjectCode} · ${activeRecord.title}`,
+                                  subjectCode: activeRecord.subjectCode,
+                                  practicalId: activeRecord.experimentId,
+                                  moduleId: 'practical_studio'
+                                }
+                              })
+                            }
+                            className="min-h-[34px] px-3 py-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1.5"
+                          >
+                            <PlusCircle className="w-3.5 h-3.5" />
+                            <span>Import Practical Resource</span>
                           </button>
                           <button
                             type="button"
@@ -2444,6 +2494,69 @@ export default function PracticalWorkspaceModule({ jumpTarget }: Props) {
                           ))}
                         </div>
                       )}
+
+                      {(() => {
+                        const hubAttached = getAttachedResourcesForContext({
+                          practicalId: activeRecord.experimentId,
+                          subjectCode: activeRecord.subjectCode,
+                          experiment: activeRecord.title
+                        });
+                        if (hubAttached.length === 0) return null;
+                        return (
+                          <div className="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-semibold text-slate-800 dark:text-slate-200">
+                                Resource Hub Linked Datasets, Papers &amp; Visuals ({hubAttached.length})
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => nav.openResourceHub({ tab: 'saved' })}
+                                className="text-emerald-700 dark:text-emerald-400 font-semibold hover:underline"
+                              >
+                                Manage in Resource Hub
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {hubAttached.slice(0, 6).map((rec) => {
+                                const safeUrl = sanitizeHttpUrl(rec.resource.sourceUrl);
+                                return (
+                                  <div
+                                    key={rec.id}
+                                    className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
+                                  >
+                                    <div className="min-w-0 space-y-0.5">
+                                      <p className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 truncate">
+                                        {rec.resource.universalCategory
+                                          ? UNIVERSAL_CATEGORY_LABEL_BY_ID[rec.resource.universalCategory]
+                                          : rec.resource.resourceType}
+                                        {rec.verificationStatus
+                                          ? ` · ${VERIFICATION_STATUS_LABELS[rec.verificationStatus]}`
+                                          : ''}
+                                      </p>
+                                      <p className="font-bold text-slate-900 dark:text-white truncate">
+                                        {rec.resource.title}
+                                      </p>
+                                      <p className="text-slate-500 dark:text-slate-400 truncate">
+                                        {rec.resource.providerName} · {rec.licenseStatus === 'license_unverified' ? 'License Unverified' : rec.resource.license}
+                                      </p>
+                                    </div>
+                                    {safeUrl ? (
+                                      <a
+                                        href={safeUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="px-2 py-1 rounded-lg bg-emerald-600 text-white font-semibold shrink-0"
+                                      >
+                                        Open
+                                      </a>
+                                    ) : null}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       {pdfBundle && (
                         <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
