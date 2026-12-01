@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useLibraryNavigation } from '../../context/LibraryNavigationContext';
 import { formatRelativeTime } from '../../utils/studyWorkspace';
+import { getSimulationById } from '../practical-studio/simulation/practicalSimulationCatalog';
 import Experiment3DStage from './Experiment3DStage';
 import { INTERACTIVE_EXPERIMENTS, getExperimentById } from './experiments';
 import {
@@ -89,7 +90,8 @@ export default function InteractiveExperimentsModule({
     setWorkspaceSection,
     recordActivity,
     navigateToModule,
-    openStudyMode
+    openStudyMode,
+    openPracticalStudio
   } = useLibraryNavigation();
 
   const [selectedExpId, setSelectedExpId] = useState<string | null>(
@@ -612,6 +614,27 @@ export default function InteractiveExperimentsModule({
                   <span>Department Practical</span>
                 </button>
               )}
+            {(() => {
+              const matchedP54 = getSimulationById(activeExperiment.id);
+              if (!matchedP54) return null;
+              return (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openPracticalStudio({
+                      experimentId: matchedP54.catalogEntryId,
+                      simulationId: matchedP54.id,
+                      section: 'simulation',
+                      mode: 'learn'
+                    })
+                  }
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <FlaskConical className="w-3.5 h-3.5" />
+                  <span>Open 8-Stage Practical Lab (P5.4)</span>
+                </button>
+              );
+            })()}
           </div>
         </div>
 

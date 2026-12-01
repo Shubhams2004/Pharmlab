@@ -43,7 +43,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Cerebrospinal fluid (~150 mL total, ~500 mL produced daily) is secreted mainly by the choroid plexus and absorbed via arachnoid villi.',
       'Medulla oblongata houses vital respiratory and cardiac vasomotor centers; cerebellar lesions cause ipsilateral ataxia and intention tremor.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_cerebral_cortex', 'builtin_hist_cerebellum'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['brain', 'encephalon', 'cerebrum', 'cerebellum', 'brainstem', 'bbb', 'csf', 'cns']
   },
@@ -87,7 +87,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Adults have 31 spinal nerve pairs; cord terminates at L1–L2 (safe lumbar puncture site: L3–L4 / L4–L5).',
       'Dorsal root = sensory only; Ventral root = motor only; Dorsal + Ventral form mixed spinal nerve.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_spinal_cord', 'builtin_hist_neuron'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson'],
     searchKeywords: ['spinal cord', 'medulla spinalis', 'reflex arc', 'dorsal horn', 'ventral horn', 'cauda equina', 'lumbar puncture']
   },
@@ -133,7 +133,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Normal resting HR 72 bpm × SV 70 mL ≈ 5,040 mL/min Cardiac Output; Ejection Fraction normal = 55–70%.',
       'AV node ~0.10 s conduction delay allows complete ventricular filling before ventricular contraction.'
     ],
-    visualIds: ['builtin_heart_anatomy'],
+    visualIds: ['builtin_heart_anatomy', 'builtin_hist_artery', 'builtin_hist_vein', 'builtin_hist_cardiac_muscle'],
     anatomyDiagramKey: 'heart',
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['heart', 'cor', 'cardiac output', 'sa node', 'av node', 'ecg', 'ventricle', 'atrium', 'myocardium']
@@ -179,7 +179,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Right lung = 3 lobes; Left lung = 2 lobes + cardiac notch.',
       'Type II alveolar cells secrete surfactant (lecithin/DPPC); normal Tidal Volume ≈ 500 mL, Vital Capacity ≈ 4,800 mL.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_alveoli', 'builtin_hist_lung_tissue', 'builtin_hist_bronchioles'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['lungs', 'pulmones', 'alveoli', 'surfactant', 'pleura', 'gas exchange', 'spirometry', 'tidal volume']
   },
@@ -224,7 +224,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Dual blood supply: ~75% nutrient-rich Portal Vein + ~25% oxygen-rich Hepatic Artery.',
       'Vitamin K–dependent hepatic clotting factors: II, VII, IX, and X; Kupffer cells are resident hepatic macrophages.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_liver'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['liver', 'hepar', 'hepatocytes', 'portal vein', 'first pass metabolism', 'cyp450', 'bile', 'kupffer']
   },
@@ -269,7 +269,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Parietal cells = HCl + Intrinsic Factor; Chief cells = Pepsinogen; G cells = Gastrin.',
       'Only GI organ with 3 smooth muscle layers (oblique, circular, longitudinal); minimal solid drug absorption compared to small intestine.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_stomach'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson'],
     searchKeywords: ['stomach', 'gaster', 'parietal cell', 'hcl', 'intrinsic factor', 'pepsin', 'proton pump', 'enteric coated']
   },
@@ -314,7 +314,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Order: Duodenum → Jejunum → Ileum; Peyer’s patches are characteristic of Ileum; Brunner’s glands of Duodenum.',
       'Primary site of oral drug absorption (~90%); Enteric-coated tablets dissolve here.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_duodenum', 'builtin_hist_jejunum', 'builtin_hist_ileum'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['small intestine', 'duodenum', 'jejunum', 'ileum', 'villi', 'microvilli', 'drug absorption', 'peyer']
   },
@@ -358,7 +358,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Lacks villi and plicae circulares; distinguished grossly by teniae coli, haustra, and epiploic appendages.',
       'Sulfasalazine requires colonic bacterial azoreductase cleavage to release active 5-aminosalicylic acid.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_colon'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson'],
     searchKeywords: ['large intestine', 'colon', 'cecum', 'haustra', 'teniae coli', 'microbiota', 'colon targeted', 'sulfasalazine']
   },
@@ -490,7 +490,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Right kidney lies ~1–2 cm LOWER than the left kidney due to the right lobe of the liver; right renal vein is shorter than the left.',
       'Combined normal GFR ≈ 125 mL/min; 1 million nephrons per kidney.'
     ],
-    visualIds: ['builtin_nephron_anatomy'],
+    visualIds: ['builtin_nephron_anatomy', 'builtin_hist_kidney_cortex', 'builtin_hist_kidney_medulla', 'builtin_hist_glomerulus', 'builtin_hist_renal_tubules'],
     anatomyDiagramKey: 'nephron',
     textbookRefIds: ['tb_tortora', 'tb_guyton', 'tb_sembulingam'],
     searchKeywords: ['right kidney', 'ren dexter', 'kidney', 'nephron', 'gfr', 'renal clearance', 'liver lower']
@@ -535,7 +535,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Left kidney sits slightly HIGHER (T11–L2) than right kidney; left renal vein is longer and crosses anterior to the abdominal aorta.',
       'Hilum anteroposterior order (both kidneys): Vein → Artery → Pelvis (V-A-P).'
     ],
-    visualIds: ['builtin_nephron_anatomy'],
+    visualIds: ['builtin_nephron_anatomy', 'builtin_hist_kidney_cortex', 'builtin_hist_kidney_medulla', 'builtin_hist_glomerulus', 'builtin_hist_renal_tubules'],
     anatomyDiagramKey: 'nephron',
     textbookRefIds: ['tb_tortora', 'tb_guyton', 'tb_sembulingam'],
     searchKeywords: ['left kidney', 'ren sinister', 'kidney', 'nephron', 'left renal vein', 'nutcracker', 'renal clearance']
@@ -665,7 +665,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Parasympathetic M₃ contracts detrusor (voiding); Sympathetic β₃ relaxes detrusor and α₁ constricts internal sphincter (storage).',
       'Lined by Transitional Epithelium (urothelium) capable of extreme distension without tearing.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_urinary_bladder'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['urinary bladder', 'vesica urinaria', 'detrusor', 'trigone', 'micturition', 'oxybutynin', 'mirabegron']
   },
@@ -753,7 +753,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       '16–20 C-shaped hyaline cartilage rings; open posteriorly against esophagus (trachealis muscle).',
       'Lined by Pseudostratified Ciliated Columnar Epithelium (respiratory epithelium); bifurcates at Carina (T4–T5).'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_trachea'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson'],
     searchKeywords: ['trachea', 'windpipe', 'carina', 'hyaline cartilage', 'mucociliary escalator', 'trachealis']
   },
@@ -797,7 +797,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Right main bronchus is WIDER, SHORTER, and MORE VERTICAL → common site of aspirated foreign bodies.',
       'Bronchi contain cartilage plates; Bronchioles (<1 mm) lack cartilage completely and have proportionally thicker smooth muscle.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_bronchus', 'builtin_hist_bronchioles'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['bronchi', 'bronchial tree', 'bronchodilation', 'bronchospasm', 'asthma', 'salbutamol', 'ipratropium']
   },
@@ -1108,7 +1108,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Length ~25 cm; passes through diaphragmatic hiatus at T10; lined by Non-Keratinized Stratified Squamous epithelium.',
       'Muscle transition: Upper 1/3 skeletal → Middle 1/3 mixed → Lower 1/3 smooth; lacks outer serosa (has adventitia).'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_esophagus'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson'],
     searchKeywords: ['esophagus', 'oesophagus', 'les', 'gerd', 'peristalsis', 'pill esophagitis', 'hiatus']
   },
@@ -1376,7 +1376,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Dual gland: ~98% Exocrine (acini → trypsinogen, amylase, lipase, HCO₃⁻) + ~2% Endocrine (Islets of Langerhans: α = Glucagon, β = Insulin, δ = Somatostatin).',
       'Trypsinogen is activated specifically in the duodenum by enterokinase (enteropeptidase).'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_pancreas'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['pancreas', 'islets of langerhans', 'insulin', 'glucagon', 'diabetes', 'amylase', 'lipase', 'trypsinogen']
   },
@@ -1421,7 +1421,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Largest lymphoid organ; filters BLOOD (unlike lymph nodes, which filter lymph).',
       'White pulp = immune T/B surveillance; Red pulp = RBC destruction (~120 days) & ~30% platelet reservoir.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_spleen'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_sembulingam'],
     searchKeywords: ['spleen', 'lien', 'red pulp', 'white pulp', 'splenomegaly', 'rbc graveyard', 'howell jolly', 'encapsulated']
   },
@@ -1465,7 +1465,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Liver MAKES bile; Gallbladder STORES and CONCENTRATES bile (5–10×).',
       'Cholecystokinin (CCK) contracts the gallbladder and relaxes the Sphincter of Oddi.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_gallbladder'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson'],
     searchKeywords: ['gallbladder', 'vesica biliaris', 'bile', 'cck', 'cholelithiasis', 'ursodiol', 'cystic duct']
   },
@@ -1553,7 +1553,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Only endocrine gland storing massive extracellular hormone (~2–3 months) as colloid; T₃ is ~4× more potent than T₄.',
       'Follicular cells → T₃/T₄; Parafollicular C-cells → Calcitonin; Levothyroxine requires empty-stomach dosing.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_thyroid_gland'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['thyroid gland', 'thyroxine', 't3', 't4', 'calcitonin', 'tsh', 'levothyroxine', 'goiter']
   },
@@ -1597,7 +1597,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'PTH RAISES serum Ca²⁺ and LOWERS serum PO₄³⁻ via bone resorption, renal DCT Ca²⁺ reabsorption, and Calcitriol activation.',
       'Controlled directly by serum ionized Ca²⁺ (NOT controlled by pituitary); surgical loss triggers hypocalcemic tetany.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_parathyroid_gland'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['parathyroid glands', 'pth', 'calcium homeostasis', 'tetany', 'calcitriol', 'teriparatide', 'cinacalcet']
   },
@@ -1642,7 +1642,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Anterior pituitary MAKES 6 hormones: GH, TSH, ACTH, FSH, LH, Prolactin (Prolactin is tonically INHIBITED by dopamine).',
       'Posterior pituitary only STORES & RELEASES 2 hypothalamus-made hormones: ADH (vasopressin) and Oxytocin.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_pituitary_gland'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['pituitary gland', 'hypophysis', 'adenohypophysis', 'neurohypophysis', 'adh', 'oxytocin', 'prolactin', 'sella turcica']
   },
@@ -1687,7 +1687,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Cortex zones (outside → inside, "GFR"): Glomerulosa (Mineralocorticoids/Aldosterone) → Fasciculata (Glucocorticoids/Cortisol) → Reticularis (Androgens).',
       'Adrenal Medulla secretes ~80% Epinephrine + ~20% Norepinephrine; acts as modified sympathetic ganglion.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_adrenal_gland'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['adrenal glands', 'suprarenal', 'cortisol', 'aldosterone', 'epinephrine', 'cushing', 'addison', 'corticosteroid']
   },
@@ -1773,7 +1773,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Thymus matures T-lymphocytes (Bone marrow matures B-lymphocytes); Hassall’s corpuscles are diagnostic of thymic medulla.',
       'Reaches peak relative size in childhood and undergoes physiological fatty involution after puberty; associated with Myasthenia Gravis.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_thymus'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson'],
     searchKeywords: ['thymus', 't cell', 'thymosin', 'hassall corpuscles', 'myasthenia gravis', 'involution', 'primary lymphoid']
   },
@@ -1816,7 +1816,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Waldeyer’s ring components: Pharyngeal (adenoid), Tubal (×2), Palatine (×2), and Lingual tonsils.',
       'Lack afferent lymphatics (antigen enters directly via crypt epithelium, not via lymph vessels).'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_tonsil'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson'],
     searchKeywords: ['tonsils', 'palatine tonsils', 'adenoid', 'waldeyer ring', 'tonsillitis', 'malt', 'crypts']
   },
@@ -1860,7 +1860,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Lymph nodes are the ONLY lymphoid organs possessing BOTH afferent and efferent lymphatic vessels.',
       'Cortex = B cells (follicles); Paracortex = T cells; Medulla = plasma cells & macrophages.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_lymph_node'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson'],
     searchKeywords: ['lymph nodes', 'lymphadenopathy', 'afferent lymphatic', 'germinal center', 'paracortex', 'lymphedema']
   },
@@ -1995,7 +1995,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Skeletal muscle = Voluntary, Striated, Unbranched, MULTINUCLEATED with PERIPHERAL nuclei; NO gap junctions or intercalated discs.',
       'Ca²⁺ binds TROPONIN C in skeletal/cardiac muscle; N_M nicotinic receptors mediate contraction at the neuromuscular junction.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_skeletal_muscle'],
     textbookRefIds: ['tb_tortora', 'tb_guyton', 'tb_ross_wilson'],
     searchKeywords: ['skeletal muscle', 'sarcomere', 'actin', 'myosin', 'troponin', 'nmj', 'nicotinic', 'intramuscular']
   },
@@ -2037,7 +2037,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Smooth muscle = Involuntary, NON-STRIATED, Spindle-shaped, Single CENTRAL nucleus; lacks Troponin (uses Ca²⁺–Calmodulin → MLCK).',
       'Single-unit visceral muscle contains gap junctions; Multi-unit (iris, vas deferens, large arteries) fires independently.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_smooth_muscle'],
     textbookRefIds: ['tb_tortora', 'tb_guyton', 'tb_ross_wilson'],
     searchKeywords: ['smooth muscle', 'calmodulin', 'mlck', 'peristalsis', 'vasodilation', 'bronchodilation', 'single unit']
   },
@@ -2080,7 +2080,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Cardiac muscle = Involuntary, Striated, BRANCHED, 1–2 CENTRAL nuclei, joined by INTERCALATED DISCS (desmosomes + gap junctions).',
       'Long plateau action potential (L-type Ca²⁺ influx) produces a long absolute refractory period that PREVENTS tetany.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_cardiac_muscle'],
     textbookRefIds: ['tb_tortora', 'tb_guyton', 'tb_ross_wilson'],
     searchKeywords: ['cardiac muscle', 'myocardium', 'intercalated discs', 'functional syncytium', 'cicr', 'troponin i', 'digoxin']
   },
@@ -2123,7 +2123,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Three types: Hyaline (most common: articular joints, trachea, nose, costal), Elastic (ear pinna, epiglottis), Fibrocartilage (strongest: intervertebral discs, menisci, pubic symphysis).',
       'Cartilage is AVASCULAR and ANEURAL → heals very slowly after injury.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_cartilage'],
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson'],
     searchKeywords: ['cartilage', 'hyaline', 'elastic cartilage', 'fibrocartilage', 'chondrocyte', 'osteoarthritis', 'avascular']
   },
@@ -2167,7 +2167,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Adult skeleton = 206 bones (80 Axial + 126 Appendicular); Compact bone structural unit = Osteon (Haversian system).',
       'Osteoblasts BUILD bone; Osteocytes MAINTAIN bone; Osteoclasts RESORB bone; Matrix = ~65% hydroxyapatite + ~35% Type I collagen.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_compact_bone', 'builtin_hist_spongy_bone'],
     anatomyDiagramKey: 'skeleton',
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson'],
     searchKeywords: ['bone tissue', 'osseous', 'osteon', 'haversian', 'osteoblast', 'osteoclast', 'osteoporosis', 'bisphosphonate', '206 bones']
@@ -2301,7 +2301,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Arterial pH = 7.35–7.45; Normal total blood volume ≈ 5–6 L; Hematocrit ≈ 45% (males) / 42% (females).',
       'WBC differential mnemonic ("Never Let Monkeys Eat Bananas"): Neutrophils (60–70%) > Lymphocytes (20–30%) > Monocytes (3–8%) > Eosinophils (2–4%) > Basophils (<1%).'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_capillaries'],
     anatomyDiagramKey: 'microscope',
     textbookRefIds: ['tb_sembulingam', 'tb_tortora', 'tb_guyton'],
     searchKeywords: ['blood', 'sanguis', 'plasma', 'albumin', 'rbc', 'wbc', 'platelets', 'hematocrit', 'protein binding', 'abo']
@@ -2391,7 +2391,7 @@ export const ANATOMY_CATALOG: AnatomicalStructureEntity[] = [
       'Myelin builders: OLIGODENDROCYTES in CNS (1 cell wraps many axons); SCHWANN CELLS in PNS (1 cell wraps 1 internode).',
       'Nissl bodies = Rough ER in neuron soma; Microglia = mesoderm-derived resident CNS macrophages.'
     ],
-    visualIds: [],
+    visualIds: ['builtin_hist_neuron', 'builtin_hist_peripheral_nerve'],
     anatomyDiagramKey: 'neuron',
     textbookRefIds: ['tb_tortora', 'tb_ross_wilson', 'tb_guyton'],
     searchKeywords: ['nervous tissue', 'neuron', 'neuroglia', 'myelin', 'schwann cell', 'oligodendrocyte', 'action potential', 'synapse']

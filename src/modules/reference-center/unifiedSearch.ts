@@ -1,5 +1,7 @@
 import { getAllBooks, getBookNotes, getBookPages, getBookmarks } from '../knowledge-library/libraryDb';
 import { searchBookPages } from '../knowledge-library/searchEngine';
+import { getAllDrugs, searchDrugIndex } from '../pharmacopoeia-center/drugDb';
+import { DrugRecord } from '../pharmacopoeia-center/types';
 import { PHARMACOPOEIA_SECTIONS } from './seedCatalog';
 import {
   COLLECTION_TYPE_LABELS,
@@ -93,6 +95,8 @@ function computeFieldScore(item: ReferenceItem, rawQuery: string, tokens: string
 export interface UnifiedSearchOptions {
   collectionFilter?: ReferenceCollectionType | 'all';
   includePdfContent?: boolean;
+  includeDrugs?: boolean;
+  preloadedDrugs?: DrugRecord[];
   maxPdfHitsPerBook?: number;
 }
 
@@ -277,6 +281,40 @@ export async function runUnifiedReferenceSearch(
       }
     } catch {
       // Ignore IndexedDB unavailability during static test environments
+    }
+  }
+
+  // 4. Search P4.3.2 Drug & Monograph Knowledge Index
+  const includeDrugs =
+    options.includeDrugs !== false &&
+    (collectionFilter === 'all' || collectionFilter === 'pharmacopoeia');
+  if (includeDrugs) {
+    try {
+      const drugs = options.preloadedDrugs ?? (await getAllDrugs());
+      const drugHits = searchDrugIndex(drugs, trimmed);
+      for (const dh of drugHits) {
+        const d = dh.drug;
+        const methodsSummary =
+          d.analyticalMethods.length > 0
+            ? d.analyticalMethods.map((m) => m.technique).slice(0, 3).join(', ')
+            : 'No analytical methods attached';
+        const monographCodes =
+          d.pharmacopoeialRefs.map((p) => p.pharmacopoeiaCode).join(', ') || 'No compendial listing';
+        hits.push({
+          id: `drug_${d.id}`,
+          kind: 'drug',
+          resourceTypeLabel: 'Drug & Monograph Intelligence',
+          sourceLabel: `${d.drugClass}${d.molecularFormula ? ` · ${d.molecularFormula}` : ''}`,
+          title: `${d.genericName}${d.synonyms[0] ? ` (${d.synonyms[0]})` : ''}`,
+          subtitle: `${dh.matchReason} · ${monographCodes}`,
+          snippet: `${methodsSummary}${d.pharmaceuticalApplications ? ` — ${d.pharmaceuticalApplications}` : ''}`,
+          matchedTerm: trimmed,
+          score: dh.score + 10,
+          drugId: d.id
+        });
+      }
+    } catch {
+      // Ignore IndexedDB unavailability during static tests
     }
   }
 

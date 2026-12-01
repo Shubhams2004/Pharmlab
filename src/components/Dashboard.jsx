@@ -67,7 +67,9 @@ export default function Dashboard({
     openInteractiveExperiments,
     openPythonStudio,
     openCoverageAnalyzer,
-    openEnrichmentWorkspace
+    openEnrichmentWorkspace,
+    openPracticalStudio,
+    openHistologyLab
   } = useLibraryNavigation();
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -324,6 +326,19 @@ export default function Dashboard({
                       ? openInteractiveExperiments({ experimentId: hit.experimentSimId })
                       : hit.interactiveSims
                       ? openInteractiveExperiments()
+                      : hit.practicalStudio
+                      ? openPracticalStudio()
+                      : hit.histologyLab
+                      ? openHistologyLab({
+                          specimenId: hit.specimenId || null,
+                          mode: hit.histologyMode || null,
+                          systemId: hit.systemId || null,
+                          comparisonId: hit.comparisonId || null
+                        })
+                      : hit.coverageTab
+                      ? openCoverageAnalyzer({ tab: hit.coverageTab })
+                      : hit.enrichmentWorkspace
+                      ? openEnrichmentWorkspace()
                       : hit.pharmacopoeiaEntryId
                       ? openPharmacopoeiaCenter({ entryId: hit.pharmacopoeiaEntryId })
                       : hit.pharmacopoeiaTab
@@ -730,6 +745,24 @@ export default function Dashboard({
               sub: 'Syllabus & Gap Audit',
               icon: BarChart3,
               action: () => openCoverageAnalyzer()
+            },
+            {
+              label: 'Practical Audit',
+              sub: 'P5.1 Sem I–VIII Catalog',
+              icon: Beaker,
+              action: () => openCoverageAnalyzer({ tab: 'practicals' })
+            },
+            {
+              label: 'Practical Studio',
+              sub: 'P5.2 Standardized Labs',
+              icon: FlaskConical,
+              action: () => openPracticalStudio()
+            },
+            {
+              label: 'Histology Microscope',
+              sub: 'P6.2 41 Slides · 8 Systems',
+              icon: Microscope,
+              action: () => openHistologyLab()
             },
             {
               label: 'Content Enrichment',

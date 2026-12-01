@@ -9,6 +9,7 @@ import {
   Download,
   FilePenLine,
   Filter,
+  FlaskConical,
   GitCompare,
   History,
   Info,
@@ -30,6 +31,7 @@ import {
   loadAuditSnapshots,
   saveAuditSnapshot
 } from './auditHistoryStorage';
+import PracticalAuditPanel from './PracticalAuditPanel';
 import TopicDetailPanel from './TopicDetailPanel';
 import {
   CoverageAuditReport,
@@ -47,7 +49,7 @@ import {
   SeverityInline
 } from './uiHelpers';
 
-export type AnalyzerTabId = 'overview' | 'subjects' | 'gaps' | 'priority' | 'history';
+export type AnalyzerTabId = 'overview' | 'subjects' | 'gaps' | 'priority' | 'practicals' | 'history';
 
 export interface CoverageAnalyzerJumpTarget {
   subjectCode?: string | null;
@@ -409,6 +411,7 @@ export default function CoverageAnalyzerModule({ jumpTarget }: CoverageAnalyzerM
             { id: 'subjects', label: `Subjects & Units (${activeCourse.totalSubjects})`, icon: Layers },
             { id: 'gaps', label: `Gap Explorer (${totalOpenGaps})`, icon: Filter },
             { id: 'priority', label: 'Priority Queue', icon: ListChecks },
+            { id: 'practicals', label: 'Practical Audit (P5.1)', icon: FlaskConical },
             { id: 'history', label: `Audit History (${courseSnapshots.length})`, icon: History }
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1350,6 +1353,9 @@ export default function CoverageAnalyzerModule({ jumpTarget }: CoverageAnalyzerM
           </section>
         </div>
       )}
+
+      {/* ==================== PRACTICAL AUDIT TAB (P5.1) ==================== */}
+      {activeTab === 'practicals' && <PracticalAuditPanel coverageReport={report} />}
 
       {/* ==================== AUDIT HISTORY TAB ==================== */}
       {activeTab === 'history' && (

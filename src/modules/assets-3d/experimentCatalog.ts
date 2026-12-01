@@ -542,14 +542,19 @@ export const EXPERIMENT_CATALOG: Record<string, ExperimentCatalogEntry> = {
     steps: [
       { id: 'sol_ammonium', title: 'Exp 2(a): Strong Solution of Ammonium Acetate – IP', apparatusIds: ['app_compounding_mortar', 'app_burette_titration'] },
       { id: 'sol_cresol', title: 'Exp 2(b): Cresol with Soap Solution (Lysol) – IP', apparatusIds: ['app_compounding_mortar'] },
+      { id: 'sol_lugol', title: 'Exp 2(c): Lugol’s Solution – BPC', apparatusIds: ['app_compounding_mortar'] },
       { id: 'syp_simple', title: 'Exp 3(a): Simple Syrup – IP (66.7% w/w)', apparatusIds: ['app_compounding_mortar'] },
-      { id: 'syp_piperazine', title: 'Exp 3(b): Piperazine Citrate Elixir – IP', apparatusIds: ['app_compounding_mortar'] },
       { id: 'pwd_ors', title: 'Exp 4(a): Oral Rehydration Salts (WHO Formula)', apparatusIds: ['app_compounding_mortar'] },
-      { id: 'pwd_efferv', title: 'Exp 4(b): Effervescent Sodium Phosphate Granules', apparatusIds: ['app_compounding_mortar'] },
-      { id: 'supp_zinc', title: 'Exp 5(a): Zinc Oxide Suppository – BPC', apparatusIds: ['app_suppository_mould'] },
-      { id: 'semi_whitfield', title: 'Exp 6(a): Whitfield’s Benzoic + Salicylic Acid Ointment', apparatusIds: ['app_compounding_mortar'] },
-      { id: 'gargle_povidone', title: 'Exp 7(a): Mandl’s / Compound Iodine Paint & Gargle', apparatusIds: ['app_compounding_mortar'] },
-      { id: 'mw_chx', title: 'Exp 7(b): Chlorhexidine Mouthwash (0.2% w/v)', apparatusIds: ['app_compounding_mortar'] }
+      { id: 'pwd_efferv', title: 'Exp 4(b): Effervescent Granules – IP', apparatusIds: ['app_compounding_mortar'] },
+      { id: 'pwd_dusting', title: 'Exp 4(c): Dusting Powder – IP', apparatusIds: ['app_compounding_mortar'] },
+      { id: 'pwd_divided', title: 'Exp 4(d): Divided Powders (Chartulae) – IP', apparatusIds: ['app_compounding_mortar'] },
+      { id: 'supp_glycerin', title: 'Exp 5(a): Glycerogelatin Suppository – BPC', apparatusIds: ['app_suppository_mould'] },
+      { id: 'supp_cocoa', title: 'Exp 5(b): Cocoa Butter Suppository – IP', apparatusIds: ['app_suppository_mould'] },
+      { id: 'supp_zno', title: 'Exp 5(c): Zinc Oxide Suppository – IP', apparatusIds: ['app_suppository_mould'] },
+      { id: 'semi_sulphur', title: 'Exp 6(a): Sulphur Ointment (10% w/w) – IP', apparatusIds: ['app_compounding_mortar'] },
+      { id: 'semi_iodine', title: 'Exp 6(b): Non-Staining Iodine Ointment with Methyl Salicylate – BPC', apparatusIds: ['app_compounding_mortar'] },
+      { id: 'gargle_iodine', title: 'Exp 7(a): Compound Iodine Gargle – BPC', apparatusIds: ['app_compounding_mortar'] },
+      { id: 'mw_chx', title: 'Exp 7(b): Chlorhexidine Mouthwash (0.2% w/v) – IP', apparatusIds: ['app_compounding_mortar'] }
     ],
     defaultSearchQuery: 'mortar pestle compounding glassware pharmaceutics'
   },
@@ -629,10 +634,10 @@ export const EXPERIMENT_CATALOG: Record<string, ExperimentCatalogEntry> = {
     setupSummary:
       'Diagnostic slide clearing (chloral hydrate) and microchemical staining (phloroglucinol + HCl, iodine, Sudan III) examined under compound microscope.',
     steps: [
-      { id: 'exp2', title: 'Exp 2: Tulsi Leaf & Cinnamon Bark Powder', apparatusIds: ['app_compound_microscope', 'app_micrometer_botanical'] },
-      { id: 'exp3', title: 'Exp 3: Clove Bud & Fennel Fruit Powder', apparatusIds: ['app_compound_microscope', 'app_micrometer_botanical'] },
-      { id: 'exp4', title: 'Exp 4: Ginger Rhizome & Senna Leaf Powder', apparatusIds: ['app_compound_microscope', 'app_micrometer_botanical'] },
-      { id: 'exp5', title: 'Exp 5: Ephedra Stem & Arjuna Bark Powder', apparatusIds: ['app_compound_microscope', 'app_micrometer_botanical'] }
+      { id: 'exp2', title: 'Exp 2: Tulsi Leaf & Ashwagandha Root Powder', apparatusIds: ['app_compound_microscope', 'app_micrometer_botanical'] },
+      { id: 'exp3', title: 'Exp 3: Amla Fruit & Arjuna Bark Powder', apparatusIds: ['app_compound_microscope', 'app_micrometer_botanical'] },
+      { id: 'exp4', title: 'Exp 4: Turmeric Rhizome & Psyllium Husk Powder', apparatusIds: ['app_compound_microscope', 'app_micrometer_botanical'] },
+      { id: 'exp5', title: 'Exp 5: Brahmi Herb & Fenugreek Seed Powder', apparatusIds: ['app_compound_microscope', 'app_micrometer_botanical'] }
     ],
     defaultSearchQuery: 'botanical microscopy plant cell trichome'
   },

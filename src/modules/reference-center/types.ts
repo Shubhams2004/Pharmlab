@@ -9,6 +9,7 @@ export type ReferenceCollectionType =
 
 export type ReferenceNavSection =
   | 'overview'
+  | 'drugs'
   | 'pharmacopoeias'
   | 'textbooks'
   | 'handbooks'
@@ -197,7 +198,14 @@ export interface ResearchDiscoveryCandidate {
 
 export interface UnifiedSearchHit {
   id: string;
-  kind: 'reference' | 'pdf_passage' | 'pdf_bookmark' | 'pdf_note' | 'pharmacopoeia_section';
+  kind:
+    | 'drug'
+    | 'monograph'
+    | 'reference'
+    | 'pdf_passage'
+    | 'pdf_bookmark'
+    | 'pdf_note'
+    | 'pharmacopoeia_section';
   resourceTypeLabel: string;
   sourceLabel: string;
   title: string;
@@ -205,6 +213,7 @@ export interface UnifiedSearchHit {
   snippet?: string;
   matchedTerm: string;
   score: number;
+  drugId?: string;
   referenceId?: string;
   bookId?: string;
   book?: LibraryBookMeta;

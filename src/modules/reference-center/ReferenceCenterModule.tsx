@@ -39,6 +39,18 @@ import {
   ProcessingProgress
 } from '../knowledge-library/types';
 import { sanitizeHttpUrl } from '../resource-hub/utils';
+import DrugIntelligenceView from '../pharmacopoeia-center/DrugIntelligenceView';
+import {
+  attachEvidenceToDrug,
+  deleteDrug,
+  getAllDrugs,
+  markDrugOpened,
+  removeEvidenceFromDrug,
+  toggleDrugBookmark,
+  updateDrug,
+  upsertDrug
+} from '../pharmacopoeia-center/drugDb';
+import { DrugEvidenceAttachment, DrugRecord } from '../pharmacopoeia-center/types';
 import PharmacopoeiaWorkspace from './PharmacopoeiaWorkspace';
 import ReferenceDetailModal from './ReferenceDetailModal';
 import {
@@ -88,6 +100,7 @@ import { runUnifiedReferenceSearch } from './unifiedSearch';
 export interface ReferenceCenterJumpTarget {
   section?: ReferenceNavSection | null;
   referenceId?: string | null;
+  drugId?: string | null;
   query?: string | null;
   nonce: number;
 }
@@ -108,6 +121,7 @@ type MyLibrarySubTab =
 
 const NAV_TABS: Array<{ id: ReferenceNavSection; label: string }> = [
   { id: 'overview', label: 'Overview' },
+  { id: 'drugs', label: 'Drugs & Monographs' },
   { id: 'pharmacopoeias', label: 'Pharmacopoeias' },
   { id: 'textbooks', label: 'Textbooks' },
   { id: 'handbooks', label: 'Handbooks' },
@@ -144,6 +158,7 @@ export default function ReferenceCenterModule({ jumpTarget }: ReferenceCenterMod
   const [collections, setCollections] = useState<CustomCollection[]>([]);
   const [pharmaProfiles, setPharmaProfiles] = useState<PharmacopoeiaProfileMeta[]>([]);
   const [books, setBooks] = useState<LibraryBookMeta[]>([]);
+  const [drugs, setDrugs] = useState<DrugRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [bannerNotice, setBannerNotice] = useState<{
     type: 'info' | 'warning' | 'error';
@@ -152,6 +167,7 @@ export default function ReferenceCenterModule({ jumpTarget }: ReferenceCenterMod
 
   const [activeNav, setActiveNav] = useState<ReferenceNavSection>('overview');
   const [activePharmaId, setActivePharmaId] = useState<string | null>(null);
+  const [activeDrugId, setActiveDrugId] = useState<string | null>(null);
 
   // Unified Search state
   const [unifiedQuery, setUnifiedQuery] = useState('');
@@ -217,16 +233,18 @@ export default function ReferenceCenterModule({ jumpTarget }: ReferenceCenterMod
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [refs, cols, profiles, storedBooks] = await Promise.all([
+      const [refs, cols, profiles, storedBooks, storedDrugs] = await Promise.all([
         getAllReferences(),
         getAllCollections(),
         getAllPharmacopoeiaProfiles(),
-        getAllBooks()
+        getAllBooks(),
+        getAllDrugs()
       ]);
       setReferences(refs);
       setCollections(cols);
       setPharmaProfiles(profiles);
       setBooks(storedBooks);
+      setDrugs(storedDrugs);
     } catch (err) {
       setBannerNotice({
         type: 'error',
@@ -253,6 +271,12 @@ export default function ReferenceCenterModule({ jumpTarget }: ReferenceCenterMod
     setReaderState(null);
     if (jumpTarget.query) {
       setUnifiedQuery(jumpTarget.query);
+    }
+    if (jumpTarget.drugId) {
+      setActiveNav('drugs');
+      setActiveDrugId(jumpTarget.drugId);
+      setActivePharmaId(null);
+      return;
     }
     if (jumpTarget.referenceId) {
       const target = references.find((r) => r.id === jumpTarget.referenceId);
@@ -283,7 +307,7 @@ export default function ReferenceCenterModule({ jumpTarget }: ReferenceCenterMod
       setActiveNav(jumpTarget.section);
       setActivePharmaId(null);
     }
-  }, [jumpTarget?.nonce, jumpTarget?.referenceId, jumpTarget?.section, jumpTarget?.query, references]);
+  }, [jumpTarget?.nonce, jumpTarget?.referenceId, jumpTarget?.drugId, jumpTarget?.section, jumpTarget?.query, references]);
 
   // Keep workspace header breadcrumb synced
   useEffect(() => {
@@ -1147,6 +1171,19 @@ export default function ReferenceCenterModule({ jumpTarget }: ReferenceCenterMod
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    {hit.kind === 'drug' && hit.drugId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveDrugId(hit.drugId || null);
+                          setActiveNav('drugs');
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold whitespace-nowrap"
+                      >
+                        <span>Open Drug Workspace</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     {hit.book && hit.pageNumber && (
                       <button
                         type="button"
@@ -1392,6 +1429,66 @@ export default function ReferenceCenterModule({ jumpTarget }: ReferenceCenterMod
                 </div>
               </section>
             </div>
+          )}
+
+          {/* 1B. DRUGS & MONOGRAPHS INTELLIGENCE TAB (P4.3.2) */}
+          {activeNav === 'drugs' && (
+            <DrugIntelligenceView
+              drugs={drugs}
+              books={books}
+              references={references}
+              pharmaProfiles={pharmaProfiles}
+              initialDrugId={activeDrugId}
+              initialSubView={activeDrugId ? 'workspace' : 'index'}
+              initialQuery={unifiedQuery.trim() || null}
+              onOpenPdfReader={handleOpenPdfReader}
+              onOpenReference={(refId) => {
+                const target = references.find((r) => r.id === refId);
+                if (target) handleOpenReference(target);
+              }}
+              onToggleBookmark={async (drugId) => {
+                const updated = await toggleDrugBookmark(drugId);
+                if (updated) {
+                  setDrugs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+                }
+              }}
+              onMarkOpened={async (drugId) => {
+                const updated = await markDrugOpened(drugId);
+                if (updated) {
+                  setDrugs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+                }
+              }}
+              onUpsertDrug={async (record) => {
+                const res = await upsertDrug(record);
+                if (!res.duplicateOf) {
+                  setDrugs((prev) => [res.saved, ...prev.filter((d) => d.id !== res.saved.id)]);
+                }
+                return res;
+              }}
+              onUpdateDrug={async (drugId, patch) => {
+                const updated = await updateDrug(drugId, patch);
+                if (updated) {
+                  setDrugs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+                }
+                return updated;
+              }}
+              onDeleteDrug={async (drugId) => {
+                await deleteDrug(drugId);
+                setDrugs((prev) => prev.filter((d) => d.id !== drugId));
+              }}
+              onAttachEvidence={async (drugId, attachment: DrugEvidenceAttachment) => {
+                const updated = await attachEvidenceToDrug(drugId, attachment);
+                if (updated) {
+                  setDrugs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+                }
+              }}
+              onRemoveEvidence={async (drugId, attachmentId) => {
+                const updated = await removeEvidenceFromDrug(drugId, attachmentId);
+                if (updated) {
+                  setDrugs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+                }
+              }}
+            />
           )}
 
           {/* 2. PHARMACOPOEIAS TAB */}

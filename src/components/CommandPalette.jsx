@@ -20,11 +20,14 @@ import {
   Box,
   Terminal,
   Beaker,
-  BookMarked
+  BookMarked,
+  BarChart3,
+  FilePenLine
 } from 'lucide-react';
 import { useLibraryNavigation } from '../context/LibraryNavigationContext';
 import { getAll3DAssets } from '../modules/assets-3d/asset3dDb';
 import { getAllBooks } from '../modules/knowledge-library/libraryDb';
+import { getAllDrugs, searchDrugIndex } from '../modules/pharmacopoeia-center/drugDb';
 import { getAllReferences } from '../modules/reference-center/referenceDb';
 import { getAllVisuals } from '../modules/visual-library/visualDb';
 import { searchAcademicEngine } from '../utils/academicEngineUtils';
@@ -34,11 +37,21 @@ export const QUICK_INDEX = [
   // Study Mode & Anatomy Explorer & Libraries
   { title: 'Study Mode & Academic Content Engine', sub: 'Syllabus-Driven Learning, Auto-Sourced References, Personal Notes & Bookmarks', module: 'study_mode', studyView: 'study', cat: 'Study Mode', icon: GraduationCap },
   { title: 'Exam Prep & Previous-Year Question Paper Intelligence', sub: '9 Question Formats, Paper PDF Importer & Evidence-Based Unit Analysis', module: 'study_mode', studyView: 'exam', cat: 'Exam Prep', icon: GraduationCap },
+  { title: 'Practical Syllabus Audit & Catalog Reconstruction (P5.1)', sub: 'Sem I–VIII Practical Matrix, 11 Audit Statuses, Missing Practicals & Legacy Duplicates', module: 'coverage_analyzer', coverageTab: 'practicals', cat: 'Practical Audit', icon: BarChart3 },
+  { title: 'Practical Studio & Reconstruction Workspace (P5.2)', sub: 'Standardized 12-Section Lab Manual, Interactive Observations, Calculators & PDF Linking', module: 'practical_studio', practicalStudio: true, cat: 'Practical Studio', icon: FlaskConical },
+  { title: 'Digital Practical Notebook & Lab Records (P5.5)', sub: 'Editable Student Practical Records, Observation Tables, Calculations, Revisions & Print PDF', module: 'practical_studio', practicalStudioMode: 'notebook', cat: 'Practical Notebook', icon: FileText },
+  { title: 'Practical Exam, Spotting & Viva Engine (P5.6)', sub: '13-Category Question Bank, Viva Practice, Image Spotting, Calculations & Timed Mock Exams', module: 'practical_studio', practicalStudioMode: 'exam', cat: 'Practical Exam', icon: GraduationCap },
+  { title: 'Virtual Histology Laboratory & Microscope Atlas (41 Slides · 8 Systems)', sub: 'Digestive, Cardiovascular, Respiratory, Urinary, Nervous, Endocrine, Lymphatic & Musculoskeletal Slides', module: 'histology', histologyLab: true, cat: 'Virtual Microscope', icon: Microscope },
+  { title: 'Tissue Comparison Laboratory (Side-by-Side Histology)', sub: 'Compare Artery vs Vein, Muscle Types, Compact vs Spongy Bone, Thyroid vs Adrenal, Kidney & Brain', module: 'histology', histologyLab: true, histologyMode: 'compare', cat: 'Comparison Lab', icon: Microscope },
+  { title: 'Histology Spotting & Structure Identification Exam (P6.2)', sub: 'BP104T / BP109P · Timed Blind Spotting, Structure ID Challenges, Difficulty Filters & Review Queue', module: 'histology', histologyLab: true, histologyMode: 'spot', cat: 'Histology Spotting', icon: Microscope },
+  { title: 'Syllabus Coverage & Content Gap Analyzer (P4.1)', sub: 'Subject, Unit, Topic Completeness, Connected Resources & Priority Queue', module: 'coverage_analyzer', coverageTab: 'overview', cat: 'Coverage Analyzer', icon: BarChart3 },
+  { title: 'Academic Content Enrichment Workspace (P4.2)', sub: 'Section-by-Section Scientific Content Authoring & Textbook Verification', module: 'enrichment_workspace', enrichmentWorkspace: true, cat: 'Enrichment', icon: FilePenLine },
   { title: 'Anatomy Explorer (60 Cataloged Organs, Parts & Tissues)', sub: 'BP104T · Search, Filter 10 Body Systems, View Plates & Textbook Links', module: 'anatomy', tab: 'explorer', cat: 'Explorer', icon: Activity },
   { title: 'Anatomy Identification Practice', sub: 'BP104T · Structure & Function MCQs and Calibrated Visual Pin Quiz', module: 'anatomy', tab: 'practice', cat: 'Practice', icon: Compass },
   { title: 'Official B.Pharm Semester I Syllabus (PDF Pages 38–65)', sub: 'Verbatim Scheme, Objectives, Outcomes, Units I–V, Practicals & References (BP101T–BP111P)', module: 'syllabus', tab: null, cat: 'Syllabus', icon: FileText },
   { title: 'Pharmaceutical Reference Center (Pharmacopoeias, Textbooks & Standards)', sub: 'IP, BP, USP–NF, Ph. Eur., WHO Ph. Int., Textbooks, Handbooks & Guidelines', referenceSection: 'overview', cat: 'Reference Center', icon: Scale },
   { title: 'Pharmacopoeia Reference Center (P4.3.1)', sub: 'IP, BP, USP–NF, Ph. Eur., WHO Ph. Int., JP, ChP & Martindale Directory, Compare & Portals', pharmacopoeiaTab: 'dashboard', cat: 'Pharmacopoeias', icon: BookMarked },
+  { title: 'Drug & Monograph Intelligence Engine (P4.3.2)', sub: 'Normalized Drug Index, Assays, Limit Tests, Textbook Evidence & Monograph Discovery', pharmacopoeiaTab: 'drugs', cat: 'Drug Intelligence', icon: FlaskConical },
   { title: 'Pharmacopoeia Side-by-Side Comparison Workspace', sub: 'Compare IP, BP, USP–NF, Ph. Eur., WHO Ph. Int., JP & ChP availability and portals', pharmacopoeiaTab: 'compare', cat: 'Pharmacopoeias', icon: Scale },
   { title: 'Japanese Pharmacopoeia (JP) & Chinese Pharmacopoeia (ChP)', sub: 'PMDA Official English Portal & NMPA Chinese Pharmacopoeia Commission Entry', pharmacopoeiaEntryId: 'pc_jp', cat: 'Pharmacopoeias', icon: BookMarked },
   { title: 'Knowledge Library (PDF Textbook Reader & Search)', sub: 'Offline IndexedDB PDF Repository · Full-Book Search, Notes & Diagram Crop', module: 'knowledge_library', tab: null, cat: 'Library', icon: Library },
@@ -110,13 +123,18 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }) {
     openAsset3DEngine,
     openAcademicExplorer,
     openInteractiveExperiments,
-    openPythonStudio
+    openPythonStudio,
+    openCoverageAnalyzer,
+    openEnrichmentWorkspace,
+    openPracticalStudio,
+    openHistologyLab
   } = useLibraryNavigation();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [books, setBooks] = useState([]);
   const [visuals, setVisuals] = useState([]);
   const [references, setReferences] = useState([]);
+  const [drugs, setDrugs] = useState([]);
   const [assets3d, setAssets3d] = useState([]);
   const inputRef = useRef(null);
 
@@ -127,12 +145,19 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }) {
     setTimeout(() => inputRef.current?.focus(), 20);
 
     let cancelled = false;
-    Promise.all([getAllBooks(), getAllVisuals(), getAllReferences(), getAll3DAssets()])
-      .then(([loadedBooks, loadedVisuals, loadedRefs, loaded3d]) => {
+    Promise.all([
+      getAllBooks(),
+      getAllVisuals(),
+      getAllReferences(),
+      getAllDrugs(),
+      getAll3DAssets()
+    ])
+      .then(([loadedBooks, loadedVisuals, loadedRefs, loadedDrugs, loaded3d]) => {
         if (cancelled) return;
         setBooks(loadedBooks);
         setVisuals(loadedVisuals);
         setReferences(loadedRefs);
+        setDrugs(loadedDrugs);
         setAssets3d(loaded3d);
       })
       .catch(() => {
@@ -241,6 +266,16 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }) {
         icon: Box
       }));
 
+    const drugHits = searchDrugIndex(drugs, q)
+      .slice(0, 5)
+      .map((dh) => ({
+        title: `${dh.drug.genericName}${dh.drug.molecularFormula ? ` (${dh.drug.molecularFormula})` : ''}`,
+        sub: `${dh.drug.drugClass} · ${dh.matchReason}`,
+        drugId: dh.drug.id,
+        cat: 'Drug Monograph',
+        icon: FlaskConical
+      }));
+
     const externalAction = {
       title: `Search Scientific Resource Hub for "${query.trim()}"`,
       sub: 'Live Open-Access Search · PubMed, Europe PMC, PMC, NCBI Bookshelf, OpenStax & Wikimedia',
@@ -250,6 +285,7 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }) {
     };
 
     return [
+      ...drugHits,
       ...model3dHits,
       ...refHits,
       ...structureResults,
@@ -261,11 +297,26 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }) {
       ...bookResults,
       externalAction
     ];
-  }, [query, books, visuals, references, assets3d]);
+  }, [query, books, visuals, references, drugs, assets3d]);
 
   const launchPick = (pick) => {
     if (pick.pythonStudio) {
       openPythonStudio();
+    } else if (pick.coverageTab) {
+      openCoverageAnalyzer({ tab: pick.coverageTab });
+    } else if (pick.practicalStudioMode) {
+      openPracticalStudio({ mode: pick.practicalStudioMode });
+    } else if (pick.practicalStudio) {
+      openPracticalStudio();
+    } else if (pick.histologyLab) {
+      openHistologyLab({
+        specimenId: pick.specimenId || null,
+        mode: pick.histologyMode || null,
+        systemId: pick.systemId || null,
+        comparisonId: pick.comparisonId || null
+      });
+    } else if (pick.enrichmentWorkspace) {
+      openEnrichmentWorkspace();
     } else if (pick.experimentSimId) {
       openInteractiveExperiments({ experimentId: pick.experimentSimId });
     } else if (pick.interactiveSims) {
@@ -278,6 +329,8 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }) {
       openAsset3DEngine({ tab: pick.asset3dTab });
     } else if (pick.studyView) {
       openStudyMode({ view: pick.studyView });
+    } else if (pick.drugId) {
+      openPharmacopoeiaCenter({ tab: 'drugs', drugId: pick.drugId });
     } else if (pick.pharmacopoeiaEntryId) {
       openPharmacopoeiaCenter({ entryId: pick.pharmacopoeiaEntryId });
     } else if (pick.pharmacopoeiaTab) {

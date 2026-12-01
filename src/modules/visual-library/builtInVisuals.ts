@@ -10,6 +10,8 @@ import {
   GUTZEIT_PLATE_URL,
   NEPHRON_PLATE_URL
 } from './scientificPlates';
+import { toDigestiveVisualMediaItems } from '../histology/digestiveHistologyCatalog';
+import { toExpandedVisualMediaItems } from '../histology/expandedHistologyCatalog';
 import { VisualMediaItem } from './types';
 
 export const BUILT_IN_VISUALS: VisualMediaItem[] = [
@@ -292,5 +294,7 @@ export const BUILT_IN_VISUALS: VisualMediaItem[] = [
     hasLocalBlob: false,
     createdAt: 1730000000008,
     updatedAt: 1730000000008
-  }
+  },
+  ...toDigestiveVisualMediaItems(),
+  ...toExpandedVisualMediaItems()
 ];

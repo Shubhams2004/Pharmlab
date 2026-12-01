@@ -157,3 +157,60 @@ html[data-density='compact'] main {
   border-left: 3px solid #f59e0b;
 }
 
+/* Academic Practical Notebook Print Layout (P5.5) */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+.notebook-print-only {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 11pt !important;
+  }
+
+  aside[aria-label="Primary sidebar navigation"],
+  header,
+  nav,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  .notebook-print-only {
+    display: block !important;
+  }
+
+  .notebook-print-sheet {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .notebook-print-page-break {
+    page-break-before: always;
+    break-before: page;
+  }
+
+  table {
+    page-break-inside: auto;
+  }
+
+  tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
+
+

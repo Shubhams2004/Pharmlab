@@ -86,7 +86,7 @@ export default function VisualLibraryModule({
   initialOpenUpload = false,
   navNonce
 }: VisualLibraryModuleProps) {
-  const { openKnowledgeLibrary, openResourceHub, navigateToModule, setWorkspaceSection, recordActivity } =
+  const { openKnowledgeLibrary, openResourceHub, openHistologyLab, navigateToModule, setWorkspaceSection, recordActivity } =
     useLibraryNavigation();
 
   const [activeTab, setActiveTab] = useState<LibraryTab>(initialTab || 'repository');
@@ -444,6 +444,15 @@ export default function VisualLibraryModule({
             <span>
               {activeTab === 'discover' ? 'Back to My Library' : 'Discover Open Images'}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openHistologyLab()}
+            className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-emerald-500/40 text-sm font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Microscope className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>Virtual Microscope</span>
           </button>
 
           <button

@@ -1,6 +1,6 @@
 import { DepartmentId, OpenAccessCandidate, VisualCategory } from './types';
 
-export type DiscoverySourceFilter = 'all' | 'wikimedia' | 'openstax' | 'pubchem' | 'gbif';
+export type DiscoverySourceFilter = 'all' | 'wikimedia' | 'openstax' | 'pubchem' | 'gbif' | 'pmc';
 
 function stripHtml(raw: string | undefined): string {
   if (!raw) return '';
@@ -288,6 +288,71 @@ async function searchGbifBotanical(query: string, limit = 6): Promise<OpenAccess
   return candidates;
 }
 
+async function searchPmcOpenFigures(query: string, limit = 6): Promise<OpenAccessCandidate[]> {
+  const params = new URLSearchParams({
+    query: query.trim(),
+    m: '1',
+    n: String(limit),
+    it: 'xm,xg,ph'
+  });
+  const res = await fetch(`https://openi.nlm.nih.gov/api/search?${params.toString()}`);
+  if (!res.ok) {
+    throw new Error(`PubMed Central / Open-i returned status ${res.status}`);
+  }
+  const json = await res.json();
+  const rows = (json?.list || []) as Array<{
+    uid?: string;
+    pmcid?: string;
+    title?: string;
+    abstract?: string;
+    authors?: string;
+    journal_title?: string;
+    imgThumb?: string;
+    imgLarge?: string;
+    pmc_url?: string;
+    license?: string;
+    img?: { caption?: string };
+  }>;
+
+  const candidates: OpenAccessCandidate[] = [];
+  for (const row of rows) {
+    const rawImg = row.imgLarge || row.imgThumb;
+    if (!rawImg) continue;
+    const fullUrl = rawImg.startsWith('http') ? rawImg : `https://openi.nlm.nih.gov${rawImg}`;
+    const previewUrl = row.imgThumb
+      ? row.imgThumb.startsWith('http')
+        ? row.imgThumb
+        : `https://openi.nlm.nih.gov${row.imgThumb}`
+      : fullUrl;
+    const rawLicense = row.license || 'Verify PMC Open-Access subset license';
+    const { license, isPermissive, warning } = classifyLicense(rawLicense);
+    const title = stripHtml(row.title) || `PMC Figure (${row.pmcid || row.uid || 'OA'})`;
+    const caption = stripHtml(row.img?.caption || row.abstract).slice(0, 260);
+    const inferred = inferCategoryAndDepartments(`${title} ${caption} ${query}`);
+    const creator = stripHtml(row.authors) || row.journal_title || 'PubMed Central Author';
+
+    candidates.push({
+      id: `pmc_${row.pmcid || row.uid || Math.random().toString(36).slice(2, 8)}`,
+      repository: 'PubMed Central (NLM Open-i)',
+      title,
+      description: caption || 'Open-access biomedical literature figure indexed via NLM Open-i / PubMed Central.',
+      previewUrl,
+      fullUrl,
+      sourceUrl: row.pmc_url || (row.pmcid ? `https://pmc.ncbi.nlm.nih.gov/articles/${row.pmcid}/` : 'https://openi.nlm.nih.gov/'),
+      creator,
+      license,
+      attribution: `${title} — ${creator} (${license})${row.pmcid ? ` · ${row.pmcid}` : ''} via PubMed Central / NLM Open-i`,
+      isPermissiveLicense: isPermissive,
+      licenseWarning: warning || 'Check article license on PubMed Central before educational redistribution.',
+      mimeType: 'image/png',
+      suggestedCategory: inferred.category,
+      suggestedDepartments: inferred.departments
+    });
+  }
+
+  return candidates;
+}
+
 export const DISCOVERY_SUGGESTIONS = [
   'Human heart anatomy',
   'OpenStax nephron kidney',
@@ -339,6 +404,15 @@ export async function discoverOpenAccessImages(
     tasks.push(
       searchGbifBotanical(trimmed, 8).catch((e) => {
         warnings.push(`GBIF repository: ${e instanceof Error ? e.message : 'unavailable'}`);
+        return [];
+      })
+    );
+  }
+
+  if (source === 'pmc') {
+    tasks.push(
+      searchPmcOpenFigures(trimmed, 8).catch((e) => {
+        warnings.push(`PubMed Central Open-i: ${e instanceof Error ? e.message : 'unavailable'}`);
         return [];
       })
     );

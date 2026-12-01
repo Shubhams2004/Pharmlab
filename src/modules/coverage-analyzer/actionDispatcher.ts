@@ -1,5 +1,6 @@
 import { useLibraryNavigation } from '../../context/LibraryNavigationContext';
 import { BPharmDepartmentId } from '../assets-3d/types';
+import { PracticalSectionKey } from '../practical-studio/types';
 import { GapActionRoute } from './types';
 
 type NavApi = ReturnType<typeof useLibraryNavigation>;
@@ -22,6 +23,14 @@ export function dispatchGapAction(route: GapActionRoute, nav: NavApi): void {
         topicId: p.topicId ?? null,
         sectionKey: p.sectionKey ?? null,
         returnTo: 'coverage_analyzer'
+      });
+      return;
+    case 'practical_studio':
+      nav.openPracticalStudio({
+        experimentId: p.experimentId ?? null,
+        section: (p.section as PracticalSectionKey) ?? null,
+        mode: p.mode ?? null,
+        subjectCode: p.subjectCode ?? null
       });
       return;
     case 'reference_center':

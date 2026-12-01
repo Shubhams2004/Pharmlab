@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react';
 import { LibraryNavigationContext } from './context/LibraryNavigationContext';
 import DashboardLayout from './components/DashboardLayout';
 import Dashboard from './components/Dashboard';
@@ -23,6 +23,10 @@ import StudyModeModule from './modules/study-mode/StudyModeModule';
 import SyllabusModule from './modules/syllabus/SyllabusModule';
 import VisualLibraryModule from './modules/visual-library/VisualLibraryModule';
 import PythonStudioWorkspace from './modules/python-studio/PythonStudioWorkspace';
+const CoverageAnalyzerModule = lazy(() => import('./modules/coverage-analyzer/CoverageAnalyzerModule'));
+const EnrichmentWorkspaceModule = lazy(() => import('./modules/enrichment-workspace/EnrichmentWorkspaceModule'));
+const PracticalWorkspaceModule = lazy(() => import('./modules/practical-studio/PracticalWorkspaceModule'));
+const DigestiveHistologyWorkspace = lazy(() => import('./modules/histology/DigestiveHistologyWorkspace'));
 import { OfflineIndicator } from './components/PWAControls';
 import { DEPARTMENT_WORKSPACES } from './types/academicArchitecture';
 import {
@@ -74,12 +78,14 @@ export default function App() {
   const [referenceJump, setReferenceJump] = useState({
     section: null,
     referenceId: null,
+    drugId: null,
     query: null,
     nonce: 0
   });
   const [pharmacopoeiaJump, setPharmacopoeiaJump] = useState({
     tab: null,
     entryId: null,
+    drugId: null,
     query: null,
     department: null,
     nonce: 0
@@ -123,6 +129,33 @@ export default function App() {
     experimentId: null,
     stage: null,
     department: null,
+    nonce: 0
+  });
+  const [coverageJump, setCoverageJump] = useState({
+    subjectCode: null,
+    topicId: null,
+    tab: null,
+    nonce: 0
+  });
+  const [enrichmentJump, setEnrichmentJump] = useState({
+    syllabusId: null,
+    subjectCode: null,
+    topicId: null,
+    sectionKey: null,
+    returnTo: null,
+    nonce: 0
+  });
+  const [practicalJump, setPracticalJump] = useState({
+    experimentId: null,
+    section: null,
+    mode: null,
+    semesterFilter: null,
+    subjectCode: null,
+    nonce: 0
+  });
+  const [histologyJump, setHistologyJump] = useState({
+    specimenId: null,
+    mode: null,
     nonce: 0
   });
   const [explorerReturnModule, setExplorerReturnModule] = useState('assets_3d');
@@ -272,6 +305,10 @@ export default function App() {
         moduleId !== 'resource_hub' &&
         moduleId !== 'reference_center' &&
         moduleId !== 'pharmacopoeia_center' &&
+        moduleId !== 'coverage_analyzer' &&
+        moduleId !== 'enrichment_workspace' &&
+        moduleId !== 'practical_studio' &&
+        moduleId !== 'histology' &&
         moduleId !== 'python_studio'
       ) {
         setLastModule(moduleId);
@@ -371,6 +408,7 @@ export default function App() {
       setReferenceJump((prev) => ({
         section: opts.section ?? null,
         referenceId: opts.referenceId ?? null,
+        drugId: opts.drugId ?? null,
         query: opts.query ?? null,
         nonce: prev.nonce + 1
       }));
@@ -384,6 +422,7 @@ export default function App() {
       setPharmacopoeiaJump((prev) => ({
         tab: opts.tab ?? null,
         entryId: opts.entryId ?? null,
+        drugId: opts.drugId ?? null,
         query: opts.query ?? null,
         department: opts.department ?? null,
         nonce: prev.nonce + 1
@@ -471,6 +510,65 @@ export default function App() {
     [navigateTo]
   );
 
+  const openCoverageAnalyzer = useCallback(
+    (opts = {}) => {
+      setCoverageJump((prev) => ({
+        subjectCode: opts.subjectCode ?? null,
+        topicId: opts.topicId ?? null,
+        tab: opts.tab ?? null,
+        nonce: prev.nonce + 1
+      }));
+      navigateTo('coverage_analyzer');
+    },
+    [navigateTo]
+  );
+
+  const openEnrichmentWorkspace = useCallback(
+    (opts = {}) => {
+      setEnrichmentJump((prev) => ({
+        syllabusId: opts.syllabusId ?? null,
+        subjectCode: opts.subjectCode ?? null,
+        topicId: opts.topicId ?? null,
+        sectionKey: opts.sectionKey ?? null,
+        returnTo: opts.returnTo ?? null,
+        nonce: prev.nonce + 1
+      }));
+      navigateTo('enrichment_workspace');
+    },
+    [navigateTo]
+  );
+
+  const openPracticalStudio = useCallback(
+    (opts = {}) => {
+      setPracticalJump((prev) => ({
+        experimentId: opts.experimentId ?? null,
+        simulationId: opts.simulationId ?? null,
+        section: opts.section ?? null,
+        mode: opts.mode ?? null,
+        simMode: opts.simMode ?? null,
+        semesterFilter: opts.semesterFilter ?? null,
+        subjectCode: opts.subjectCode ?? null,
+        nonce: prev.nonce + 1
+      }));
+      navigateTo('practical_studio');
+    },
+    [navigateTo]
+  );
+
+  const openHistologyLab = useCallback(
+    (opts = {}) => {
+      setHistologyJump((prev) => ({
+        specimenId: opts.specimenId ?? null,
+        mode: opts.mode ?? null,
+        systemId: opts.systemId ?? null,
+        comparisonId: opts.comparisonId ?? null,
+        nonce: prev.nonce + 1
+      }));
+      navigateTo('histology');
+    },
+    [navigateTo]
+  );
+
   const handleOpenRecentItem = useCallback(
     (item) => {
       if (item.kind === 'interactive_sim' && item.experimentSimId) {
@@ -505,6 +603,10 @@ export default function App() {
         openVisualLibrary({ category: item.category });
         return;
       }
+      if (item.kind === 'histology') {
+        openHistologyLab({ specimenId: item.specimenId ?? null });
+        return;
+      }
       if (item.kind === 'structure' && item.structureId) {
         navigateTo('anatomy', 'explorer', { structureId: item.structureId });
         return;
@@ -518,7 +620,8 @@ export default function App() {
       openStudyMode,
       openAsset3DEngine,
       openAcademicExplorer,
-      openInteractiveExperiments
+      openInteractiveExperiments,
+      openHistologyLab
     ]
   );
 
@@ -547,6 +650,10 @@ export default function App() {
       openAcademicExplorer,
       openInteractiveExperiments,
       openPythonStudio,
+      openCoverageAnalyzer,
+      openEnrichmentWorkspace,
+      openPracticalStudio,
+      openHistologyLab,
       navigateToModule: navigateTo,
       setWorkspaceSection,
       recordActivity,
@@ -567,6 +674,10 @@ export default function App() {
       openAcademicExplorer,
       openInteractiveExperiments,
       openPythonStudio,
+      openCoverageAnalyzer,
+      openEnrichmentWorkspace,
+      openPracticalStudio,
+      openHistologyLab,
       navigateTo,
       setWorkspaceSection,
       recordActivity,
@@ -617,6 +728,10 @@ export default function App() {
       reference_center: 'Back to References',
       pharmacopoeia_center: 'Back to Pharmacopoeia Center',
       resource_hub: 'Back to Resource Hub',
+      coverage_analyzer: 'Back to Coverage & Practical Audit',
+      enrichment_workspace: 'Back to Content Enrichment',
+      practical_studio: 'Back to Practical Studio (P5.2)',
+      histology: 'Back to Histology Microscope',
       inorganic: 'Back to Inorganic Lab',
       pharmacognosy: 'Back to Pharmacognosy',
       general_pharmacy: 'Back to Pharmaceutics',
@@ -776,6 +891,30 @@ export default function App() {
         {activeModule === 'assets_3d' && <Assets3DModule jumpTarget={asset3dJump} />}
         {activeModule === 'interactive_experiments' && (
           <InteractiveExperimentsModule jumpTarget={experimentJump} />
+        )}
+        {activeModule === 'coverage_analyzer' && (
+          <Suspense fallback={<div className="p-8 text-sm text-slate-500 dark:text-slate-400">Loading Coverage &amp; Practical Audit…</div>}>
+            <CoverageAnalyzerModule jumpTarget={coverageJump} />
+          </Suspense>
+        )}
+        {activeModule === 'enrichment_workspace' && (
+          <Suspense fallback={<div className="p-8 text-sm text-slate-500 dark:text-slate-400">Loading Content Enrichment Workspace…</div>}>
+            <EnrichmentWorkspaceModule jumpTarget={enrichmentJump} />
+          </Suspense>
+        )}
+        {activeModule === 'practical_studio' && (
+          <Suspense fallback={<div className="p-8 text-sm text-slate-500 dark:text-slate-400">Loading Practical Studio (P5.2)…</div>}>
+            <PracticalWorkspaceModule jumpTarget={practicalJump} />
+          </Suspense>
+        )}
+        {activeModule === 'histology' && (
+          <Suspense fallback={<div className="p-8 text-sm text-slate-500 dark:text-slate-400">Loading Digestive Histology Virtual Microscope…</div>}>
+            <DigestiveHistologyWorkspace
+              jumpTarget={histologyJump}
+              initialSpecimenId={navTarget.module === 'histology' ? navTarget.tab : null}
+              navNonce={navTarget.nonce}
+            />
+          </Suspense>
         )}
         {activeModule === 'syllabus' && <SyllabusModule />}
       </DashboardLayout>

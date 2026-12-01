@@ -24,7 +24,9 @@ import {
   Compass,
   Terminal,
   Beaker,
-  BookMarked
+  BookMarked,
+  BarChart3,
+  FilePenLine
 } from 'lucide-react';
 
 export const SUBJECT_NAV_ITEMS = [
@@ -39,6 +41,10 @@ export const SUBJECT_NAV_ITEMS = [
   { id: 'assets_3d', label: '3D Asset Engine', group: 'Workspace', icon: Box, code: 'GLB / glTF / STL Viewer' },
   { id: 'explorer_3d', label: 'Academic 3D Explorer', group: 'Workspace', icon: Compass, code: 'Interactive 3D Workbench' },
   { id: 'interactive_experiments', label: 'Interactive Simulations', group: 'Workspace', icon: Beaker, code: 'P3.7 Virtual Lab Engine' },
+  { id: 'coverage_analyzer', label: 'Coverage & Practical Audit', group: 'Workspace', icon: BarChart3, code: 'P4.1 & P5.1 Audit' },
+  { id: 'practical_studio', label: 'Practical Studio (P5.2)', group: 'Workspace', icon: FlaskConical, code: 'Standardized Lab Workspace' },
+  { id: 'histology', label: 'Histology Microscope', group: 'Workspace', icon: Microscope, code: '41 Slides · 8 Systems & Compare' },
+  { id: 'enrichment_workspace', label: 'Content Enrichment', group: 'Workspace', icon: FilePenLine, code: 'P4.2 Topic Authoring' },
   { id: 'general_pharmacy', label: 'Pharmaceutics', group: 'Departments', icon: FlaskConical, code: 'BP102T / BP107P' },
   { id: 'anatomy', label: 'Anatomy & Physiology', group: 'Departments', icon: Activity, code: 'BP104T / BP109P' },
   { id: 'pharmacognosy', label: 'Pharmacognosy', group: 'Departments', icon: Microscope, code: 'BP105T / BP110P' },
@@ -291,6 +297,54 @@ export default function SubjectNavigation({
             <span className="flex items-center gap-2.5 truncate">
               <Globe className="w-4 h-4 shrink-0" />
               <span className="truncate">Scientific Resource Hub</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectModule('coverage_analyzer')}
+            aria-current={activeModule === 'coverage_analyzer' ? 'page' : undefined}
+            className={`w-full min-h-[42px] flex items-center justify-between px-3 py-2 rounded-xl transition-colors whitespace-nowrap ${
+              activeModule === 'coverage_analyzer'
+                ? 'bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            <span className="flex items-center gap-2.5 truncate">
+              <BarChart3 className="w-4 h-4 shrink-0" />
+              <span className="truncate">Coverage &amp; Practical Audit</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectModule('practical_studio')}
+            aria-current={activeModule === 'practical_studio' ? 'page' : undefined}
+            className={`w-full min-h-[42px] flex items-center justify-between px-3 py-2 rounded-xl transition-colors whitespace-nowrap ${
+              activeModule === 'practical_studio'
+                ? 'bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            <span className="flex items-center gap-2.5 truncate">
+              <FlaskConical className="w-4 h-4 shrink-0" />
+              <span className="truncate">Practical Studio (P5.2)</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectModule('histology')}
+            aria-current={activeModule === 'histology' ? 'page' : undefined}
+            className={`w-full min-h-[42px] flex items-center justify-between px-3 py-2 rounded-xl transition-colors whitespace-nowrap ${
+              activeModule === 'histology'
+                ? 'bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            <span className="flex items-center gap-2.5 truncate">
+              <Microscope className="w-4 h-4 shrink-0" />
+              <span className="truncate">Histology Microscope</span>
             </span>
           </button>
 

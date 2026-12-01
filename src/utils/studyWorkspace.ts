@@ -6,7 +6,8 @@ export type StudyActivityKind =
   | 'equipment'
   | 'structure'
   | 'study_topic'
-  | 'model_3d';
+  | 'model_3d'
+  | 'histology';
 
 export interface RecentStudyItem {
   key: string;
@@ -20,6 +21,7 @@ export interface RecentStudyItem {
   visualId?: string | null;
   asset3dId?: string | null;
   structureId?: string | null;
+  specimenId?: string | null;
   category?: string | null;
   syllabusId?: string | null;
   subjectCode?: string | null;

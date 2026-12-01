@@ -104,6 +104,7 @@ export interface ResourceCoverageItem {
 export type GapActionDestination =
   | 'study_mode'
   | 'enrichment_workspace'
+  | 'practical_studio'
   | 'reference_center'
   | 'resource_hub'
   | 'knowledge_library'
@@ -131,6 +132,8 @@ export interface GapActionRoute {
     structureId?: string;
     experimentId?: string;
     assetId?: string;
+    section?: string;
+    mode?: 'learn' | 'reconstruct';
   };
 }
 

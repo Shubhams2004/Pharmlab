@@ -10,8 +10,15 @@ import {
 } from '../utils/studyWorkspace';
 import type { CoverageAnalyzerJumpTarget } from '../modules/coverage-analyzer/CoverageAnalyzerModule';
 import type { EnrichmentWorkspaceJumpTarget } from '../modules/enrichment-workspace/EnrichmentWorkspaceModule';
+import type { PracticalWorkspaceJumpTarget } from '../modules/practical-studio/types';
+import type { HistologyLabJumpTarget } from '../modules/histology/types';
 
-export type { CoverageAnalyzerJumpTarget, EnrichmentWorkspaceJumpTarget };
+export type {
+  CoverageAnalyzerJumpTarget,
+  EnrichmentWorkspaceJumpTarget,
+  HistologyLabJumpTarget,
+  PracticalWorkspaceJumpTarget
+};
 
 export interface KnowledgeJumpTarget {
   bookId?: string | null;
@@ -42,6 +49,7 @@ export interface ResourceJumpTarget {
 export interface ReferenceJumpTarget {
   section?: ReferenceNavSection | null;
   referenceId?: string | null;
+  drugId?: string | null;
   query?: string | null;
   nonce: number;
 }
@@ -104,6 +112,8 @@ interface LibraryNavigationContextValue {
   openPythonStudio: (opts?: Omit<PythonStudioJumpTarget, 'nonce'>) => void;
   openCoverageAnalyzer: (opts?: Omit<CoverageAnalyzerJumpTarget, 'nonce'>) => void;
   openEnrichmentWorkspace: (opts?: Omit<EnrichmentWorkspaceJumpTarget, 'nonce'>) => void;
+  openPracticalStudio: (opts?: Omit<PracticalWorkspaceJumpTarget, 'nonce'>) => void;
+  openHistologyLab: (opts?: Omit<HistologyLabJumpTarget, 'nonce'>) => void;
   navigateToModule: (
     moduleId: string,
     tab?: string | null,
@@ -133,6 +143,8 @@ export const LibraryNavigationContext = createContext<LibraryNavigationContextVa
   openPythonStudio: noop,
   openCoverageAnalyzer: noop,
   openEnrichmentWorkspace: noop,
+  openPracticalStudio: noop,
+  openHistologyLab: noop,
   navigateToModule: noop,
   setWorkspaceSection: noop,
   recordActivity: noop,

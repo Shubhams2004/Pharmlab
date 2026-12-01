@@ -31,6 +31,7 @@ import {
 import { useLibraryNavigation } from '../../context/LibraryNavigationContext';
 import { ANATOMY_CATALOG } from '../../data/anatomyCatalog';
 import { ENGINE_SUBTOPICS, ENGINE_TOPICS } from '../../data/academicEngineRegistry';
+import { PRACTICAL_CATALOG_ENTRIES } from '../coverage-analyzer/practicalCatalog';
 import {
   ENRICHMENT_SECTION_BLUEPRINTS,
   PROVENANCE_LABELS
@@ -160,6 +161,7 @@ export default function TopicWorkspace({
     openReferenceCenter,
     openAsset3DEngine,
     openEnrichmentWorkspace,
+    openPracticalStudio,
     navigateToModule
   } = useLibraryNavigation();
 
@@ -208,6 +210,39 @@ export default function TopicWorkspace({
     () => topic.subtopics.map((st) => st.title).filter(Boolean),
     [topic.subtopics]
   );
+
+  const linkedPracticals = useMemo(() => {
+    const subjUpper = subject.code.toUpperCase();
+    const practicalSubjMap: Record<string, string> = {
+      BP102T: 'BP107P',
+      BP103T: 'BP108P',
+      BP104T: 'BP109P',
+      BP105T: 'BP110P',
+      BP106T: 'BP111P'
+    };
+    const targetCode = practicalSubjMap[subjUpper] || subjUpper;
+    const topicWords = topic.title
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4);
+
+    const sameCode = PRACTICAL_CATALOG_ENTRIES.filter(
+      (e) => e.subjectCode.toUpperCase() === targetCode || e.subjectCode.toUpperCase() === subjUpper
+    );
+    const pool = sameCode.length > 0 ? sameCode : PRACTICAL_CATALOG_ENTRIES;
+    const scored = pool.map((e) => {
+      const hay = `${e.syllabusExperimentTitle} ${e.category}`.toLowerCase();
+      let hits = 0;
+      for (const w of topicWords) {
+        if (hay.includes(w)) hits += 1;
+      }
+      return { entry: e, hits };
+    });
+    return scored
+      .sort((a, b) => b.hits - a.hits)
+      .slice(0, 3)
+      .map((s) => s.entry);
+  }, [subject.code, topic.title]);
   const [acquiring, setAcquiring] = useState(false);
   const [workflowSteps, setWorkflowSteps] = useState<StudyWorkflowStep[]>([]);
   const [customQuery, setCustomQuery] = useState('');
@@ -1238,6 +1273,60 @@ export default function TopicWorkspace({
                 </p>
               )}
             </section>
+
+            {/* Connected Practicals & Digital Practical Notebook (P5.5) */}
+            {linkedPracticals.length > 0 && (
+              <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <FlaskConical className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>Practicals &amp; Lab Notebook</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => openPracticalStudio({ mode: 'notebook', subjectCode: linkedPracticals[0].subjectCode })}
+                    className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                  >
+                    Open Notebook
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {linkedPracticals.map((pr) => (
+                    <div
+                      key={pr.id}
+                      className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5"
+                    >
+                      <p className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
+                        {pr.subjectCode}: {pr.syllabusExperimentTitle}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openPracticalStudio({ experimentId: pr.id, mode: 'learn' })}
+                          className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:border-emerald-500"
+                        >
+                          Lab Manual
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openPracticalStudio({ experimentId: pr.id, mode: 'notebook' })}
+                          className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-[11px] font-semibold text-white"
+                        >
+                          Edit Record (P5.5)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openPracticalStudio({ experimentId: pr.id, mode: 'exam' })}
+                          className="px-2 py-1 rounded border border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/40 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300"
+                        >
+                          Viva &amp; Exam (P5.6)
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Connected Anatomy Structures */}
             {linkedStructures.length > 0 && (

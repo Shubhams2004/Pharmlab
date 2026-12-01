@@ -10,6 +10,8 @@ import {
   ResolvedAcademicContext,
   UserAcademicEnrichment
 } from './academicTypes';
+import { toDigestiveAcademicSubjects } from '../histology/digestiveHistologyCatalog';
+import { toExpandedAcademicSubjects } from '../histology/expandedHistologyCatalog';
 import { VisualCategory, VisualMediaItem } from './types';
 
 export const ACADEMIC_SUBJECTS: Record<string, AcademicSubjectResource> = {
@@ -2062,7 +2064,9 @@ export const ACADEMIC_SUBJECTS: Record<string, AcademicSubjectResource> = {
     contentStatus: 'verified-curriculum',
     accuracyNotes:
       'Diuretic sites and transporter profiles align with Tripathi and Katzung pharmacology references. Links directly to the reusable Human Nephron anatomical subject.'
-  }
+  },
+  ...toDigestiveAcademicSubjects(),
+  ...toExpandedAcademicSubjects()
 };
 
 export function getAcademicSubject(subjectId?: string | null): AcademicSubjectResource | null {

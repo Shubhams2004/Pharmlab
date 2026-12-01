@@ -22,7 +22,7 @@ const ANATOMY_TABS = [
 ];
 
 export default function AnatomyModule({ initialTab, initialStructureId = null, navNonce = 0 }) {
-  const { setWorkspaceSection, recordActivity, openInteractiveExperiments } = useLibraryNavigation();
+  const { setWorkspaceSection, recordActivity, openInteractiveExperiments, openHistologyLab } = useLibraryNavigation();
   const [activeTab, setActiveTab] = useState(initialTab || (initialStructureId ? 'explorer' : 'explorer'));
   const [activeStructureDetail, setActiveStructureDetail] = useState(null);
   const [deepStructureId, setDeepStructureId] = useState(initialStructureId);
@@ -589,6 +589,67 @@ export default function AnatomyModule({ initialTab, initialStructureId = null, n
               <h4 className="text-base font-bold text-emerald-600 dark:text-emerald-400">{selectedTissue} Tissue Histology</h4>
               <p className="text-slate-700 dark:text-slate-300 leading-relaxed"><strong>Classification &amp; Locations:</strong> {tissues[selectedTissue].subtypes}</p>
               <p className="text-slate-700 dark:text-slate-300 leading-relaxed"><strong>Key Diagnostic Features:</strong> {tissues[selectedTissue].features}</p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm dark:shadow-xl space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                  P6.2 Virtual Microscope &amp; 8-System Micrograph Atlas
+                </p>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
+                  Comprehensive Human Histology Library (41 Slides · 8 Systems)
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+                  Inspect authentic micrographs across Digestive, Cardiovascular, Respiratory, Urinary, Nervous, Endocrine, Lymphatic &amp; Musculoskeletal systems with side-by-side Tissue Comparison Lab and Spotting Exams.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openHistologyLab({ mode: 'learn' })}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+                >
+                  Open Virtual Microscope
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openHistologyLab({ mode: 'compare' })}
+                  className="px-4 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+                >
+                  Tissue Comparison Lab
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openHistologyLab({ mode: 'spot' })}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 hover:border-emerald-500/40 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+                >
+                  Start Spotting Exam
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {[
+                { systemId: 'digestive', label: 'Digestive (9)' },
+                { systemId: 'cardiovascular', label: 'Cardiovascular (4)' },
+                { systemId: 'respiratory', label: 'Respiratory (5)' },
+                { systemId: 'urinary', label: 'Urinary (5)' },
+                { systemId: 'nervous', label: 'Nervous (5)' },
+                { systemId: 'endocrine', label: 'Endocrine (4)' },
+                { systemId: 'lymphatic', label: 'Lymphatic (4)' },
+                { systemId: 'musculoskeletal', label: 'Musculoskeletal (5)' }
+              ].map((sys) => (
+                <button
+                  key={sys.systemId}
+                  type="button"
+                  onClick={() => openHistologyLab({ systemId: sys.systemId, mode: 'learn' })}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 hover:border-emerald-500/45 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors whitespace-nowrap"
+                >
+                  {sys.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>
