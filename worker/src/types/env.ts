@@ -40,6 +40,7 @@ export interface Env {
   MAX_REQUEST_BODY_BYTES?: string;
   MAX_UPLOAD_BYTES?: string;
   LOG_LEVEL?: string;
+  GEMINI_API_KEY?: string;
 }
 
 export interface AuthenticatedUser {

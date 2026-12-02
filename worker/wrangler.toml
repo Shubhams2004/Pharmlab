@@ -1,0 +1,62 @@
+# Dedicated Cloudflare Workers configuration for PharmaLab Backend API (B1/B2/B3)
+# Kept separate from root wrangler.toml (Cloudflare Pages frontend) so Wrangler
+# never deploys the backend Worker as the frontend or collides with Pages deploys.
+#
+# Replace placeholder D1 database_id values after running:
+#   npx wrangler d1 create pharmlab-db-dev
+#   npx wrangler d1 create pharmlab-db-prod
+# Replace R2 bucket names if customized after running:
+#   npx wrangler r2 bucket create pharmlab-resources-dev
+#   npx wrangler r2 bucket create pharmlab-resources-prod
+
+name = "pharmlab-api"
+main = "src/index.ts"
+compatibility_date = "2025-10-01"
+workers_dev = true
+
+[vars]
+ENVIRONMENT = "development"
+API_VERSION = "v1"
+ALLOWED_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173"
+# Set FIREBASE_PROJECT_ID via `worker/.dev.vars` locally or `npx wrangler secret put FIREBASE_PROJECT_ID --config worker/wrangler.toml --env ""`
+# FIREBASE_PROJECT_ID = ""
+RATE_LIMIT_MAX_REQUESTS = "60"
+RATE_LIMIT_WINDOW_SECONDS = "60"
+MAX_REQUEST_BODY_BYTES = "1048576"
+MAX_UPLOAD_BYTES = "26214400"
+LOG_LEVEL = "debug"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pharmlab-db-dev"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../migrations"
+
+[[r2_buckets]]
+binding = "STORAGE"
+bucket_name = "pharmlab-resources-dev"
+
+[env.production]
+name = "pharmlab-api-prod"
+
+[env.production.vars]
+ENVIRONMENT = "production"
+API_VERSION = "v1"
+ALLOWED_ORIGINS = "https://pharmlab.pages.dev"
+# Set via `npx wrangler secret put FIREBASE_PROJECT_ID --config worker/wrangler.toml --env production`
+# FIREBASE_PROJECT_ID = ""
+RATE_LIMIT_MAX_REQUESTS = "120"
+RATE_LIMIT_WINDOW_SECONDS = "60"
+MAX_REQUEST_BODY_BYTES = "1048576"
+MAX_UPLOAD_BYTES = "52428800"
+LOG_LEVEL = "info"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "pharmlab-db-prod"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../migrations"
+
+[[env.production.r2_buckets]]
+binding = "STORAGE"
+bucket_name = "pharmlab-resources-prod"

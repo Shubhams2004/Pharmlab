@@ -1,10 +1,28 @@
 import { getApiClientConfig, normalizeBaseUrl } from './config';
 import type {
+  AcademicDocumentCategoryTab,
+  AcademicDocumentDto,
+  AcademicDocumentType,
   AcademicResourceDto,
   ApiErrorEnvelope,
   ApiSuccessEnvelope,
   BackendConnectionStatus,
+  CreateDocumentPayload,
+  DocumentAccessLevel,
+  DocumentChapterDto,
+  DocumentDetailBundleDto,
+  DocumentPageDetailDto,
+  DocumentProcessingResultDto,
+  DocumentSearchHitDto,
+  DocumentSectionDto,
+  DocumentTopicMappingDto,
+  DocumentVerificationStatus,
   HealthStatusData,
+  KnowledgeFiltersResponseDto,
+  KnowledgeRetrievalResultDto,
+  KnowledgeTopicContextDto,
+  MultiSourceComparisonDto,
+  MatchedReferenceBookDto,
   PaginatedResult,
   PersonalLibraryReferenceDto,
   SharedLibraryReferenceDto,
@@ -186,12 +204,358 @@ export class PharmaLabApiClient {
     return this.request('GET', `/library/shared${suffix}`, { auth: false });
   }
 
+  public async listDocuments(params?: {
+    category?: AcademicDocumentCategoryTab;
+    documentType?: AcademicDocumentType;
+    department?: string;
+    subjectCode?: string;
+    processingStatus?: string;
+    verificationStatus?: DocumentVerificationStatus;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<PaginatedResult<AcademicDocumentDto>> {
+    const query = new URLSearchParams();
+    if (params?.category) query.set('category', params.category);
+    if (params?.documentType) query.set('documentType', params.documentType);
+    if (params?.department) query.set('department', params.department);
+    if (params?.subjectCode) query.set('subjectCode', params.subjectCode);
+    if (params?.processingStatus) query.set('processingStatus', params.processingStatus);
+    if (params?.verificationStatus) query.set('verificationStatus', params.verificationStatus);
+    if (params?.q) query.set('q', params.q);
+    if (params?.limit !== undefined) query.set('limit', String(params.limit));
+    if (params?.offset !== undefined) query.set('offset', String(params.offset));
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return this.request('GET', `/documents${suffix}`, { auth: 'optional' });
+  }
+
+  public async searchDocuments(params: {
+    q?: string;
+    documentType?: AcademicDocumentType;
+    department?: string;
+    subjectCode?: string;
+    topicId?: string;
+    verifiedOnly?: boolean;
+    limit?: number;
+    offset?: number;
+  }): Promise<PaginatedResult<DocumentSearchHitDto>> {
+    const query = new URLSearchParams();
+    if (params.q) query.set('q', params.q);
+    if (params.documentType) query.set('documentType', params.documentType);
+    if (params.department) query.set('department', params.department);
+    if (params.subjectCode) query.set('subjectCode', params.subjectCode);
+    if (params.topicId) query.set('topicId', params.topicId);
+    if (params.verifiedOnly) query.set('verifiedOnly', 'true');
+    if (params.limit !== undefined) query.set('limit', String(params.limit));
+    if (params.offset !== undefined) query.set('offset', String(params.offset));
+    return this.request('GET', `/documents/search?${query.toString()}`, { auth: 'optional' });
+  }
+
+  public async createDocumentDraft(
+    payload: CreateDocumentPayload
+  ): Promise<{ document: AcademicDocumentDto }> {
+    return this.request('POST', '/documents', { auth: true, body: payload });
+  }
+
+  public async uploadDocumentPdf(
+    file: File | Blob,
+    fileName: string,
+    metadata: CreateDocumentPayload,
+    processImmediately = true
+  ): Promise<DocumentProcessingResultDto | { document: AcademicDocumentDto }> {
+    const form = new FormData();
+    form.set('file', file, fileName);
+    form.set('title', metadata.title);
+    form.set('documentType', metadata.documentType);
+    form.set('department', metadata.department);
+    if (metadata.subjectCode) form.set('subjectCode', metadata.subjectCode);
+    if (metadata.authors) form.set('authors', metadata.authors);
+    if (metadata.edition) form.set('edition', metadata.edition);
+    if (metadata.publisher) form.set('publisher', metadata.publisher);
+    if (metadata.isbnOrDoi) form.set('isbnOrDoi', metadata.isbnOrDoi);
+    if (metadata.publicationYear) form.set('publicationYear', String(metadata.publicationYear));
+    if (metadata.language) form.set('language', metadata.language);
+    if (metadata.sourceType) form.set('sourceType', metadata.sourceType);
+    if (metadata.sourceName) form.set('sourceName', metadata.sourceName);
+    if (metadata.sourceUrl) form.set('sourceUrl', metadata.sourceUrl);
+    if (metadata.licenseType) form.set('licenseType', metadata.licenseType);
+    if (metadata.attributionText) form.set('attributionText', metadata.attributionText);
+    if (metadata.accessLevel) form.set('accessLevel', metadata.accessLevel);
+    form.set('processImmediately', processImmediately ? 'true' : 'false');
+
+    return this.requestRaw('POST', '/documents', {
+      auth: true,
+      rawBody: form,
+      timeoutMs: Math.max(this.timeoutMs, 60000),
+    });
+  }
+
+  public async uploadDocumentBinary(
+    documentId: string,
+    fileName: string,
+    bytes: Uint8Array | ArrayBuffer,
+    contentType = 'application/pdf'
+  ): Promise<{ document: AcademicDocumentDto }> {
+    const query = new URLSearchParams({ fileName });
+    const bodyBytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    return this.requestRaw('PUT', `/documents/${encodeURIComponent(documentId)}/upload?${query.toString()}`, {
+      auth: true,
+      rawBody: bodyBytes as BodyInit,
+      contentType,
+      timeoutMs: Math.max(this.timeoutMs, 60000),
+    });
+  }
+
+  public async processDocument(documentId: string): Promise<DocumentProcessingResultDto> {
+    return this.requestRaw('POST', `/documents/${encodeURIComponent(documentId)}/process`, {
+      auth: true,
+      timeoutMs: Math.max(this.timeoutMs, 60000),
+    });
+  }
+
+  public async getDocumentDetails(documentId: string): Promise<DocumentDetailBundleDto> {
+    return this.request('GET', `/documents/${encodeURIComponent(documentId)}`, {
+      auth: 'optional',
+    });
+  }
+
+  public async updateDocument(
+    documentId: string,
+    patch: Partial<CreateDocumentPayload> & {
+      accessLevel?: DocumentAccessLevel;
+      verificationStatus?: DocumentVerificationStatus;
+    }
+  ): Promise<{ document: AcademicDocumentDto }> {
+    return this.request('PATCH', `/documents/${encodeURIComponent(documentId)}`, {
+      auth: true,
+      body: patch,
+    });
+  }
+
+  public async deleteDocument(documentId: string): Promise<{ deleted: true; id: string }> {
+    return this.request('DELETE', `/documents/${encodeURIComponent(documentId)}`, {
+      auth: true,
+    });
+  }
+
+  public async getDocumentPage(
+    documentId: string,
+    pageNumber: number
+  ): Promise<DocumentPageDetailDto> {
+    return this.request(
+      'GET',
+      `/documents/${encodeURIComponent(documentId)}/pages/${pageNumber}`,
+      { auth: 'optional' }
+    );
+  }
+
+  public async getDocumentChapters(documentId: string): Promise<{ items: DocumentChapterDto[] }> {
+    return this.request('GET', `/documents/${encodeURIComponent(documentId)}/chapters`, {
+      auth: 'optional',
+    });
+  }
+
+  public async getDocumentSections(
+    documentId: string,
+    params?: { chapterId?: string; sectionType?: string; limit?: number; offset?: number }
+  ): Promise<PaginatedResult<DocumentSectionDto>> {
+    const query = new URLSearchParams();
+    if (params?.chapterId) query.set('chapterId', params.chapterId);
+    if (params?.sectionType) query.set('sectionType', params.sectionType);
+    if (params?.limit !== undefined) query.set('limit', String(params.limit));
+    if (params?.offset !== undefined) query.set('offset', String(params.offset));
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return this.request(
+      'GET',
+      `/documents/${encodeURIComponent(documentId)}/sections${suffix}`,
+      { auth: 'optional' }
+    );
+  }
+
+  public async addDocumentTopicMapping(
+    documentId: string,
+    payload: {
+      chapterId?: string | null;
+      sectionId?: string | null;
+      syllabusSubjectCode?: string | null;
+      syllabusTopicId?: string | null;
+      topicTitle: string;
+      pageNumber: number;
+      endPage?: number | null;
+      relevanceNote?: string | null;
+    }
+  ): Promise<DocumentTopicMappingDto> {
+    return this.request('POST', `/documents/${encodeURIComponent(documentId)}/topic-links`, {
+      auth: true,
+      body: payload,
+    });
+  }
+
+  public async updateTopicMappingStatus(
+    documentId: string,
+    linkId: string,
+    verificationStatus: 'unverified' | 'pending_review' | 'verified',
+    relevanceNote?: string
+  ): Promise<DocumentTopicMappingDto> {
+    return this.request(
+      'PATCH',
+      `/documents/${encodeURIComponent(documentId)}/topic-links/${encodeURIComponent(linkId)}`,
+      {
+        auth: true,
+        body: { verificationStatus, relevanceNote },
+      }
+    );
+  }
+
+  public async getKnowledgeFilters(): Promise<KnowledgeFiltersResponseDto> {
+    return this.request('GET', '/knowledge/filters', { auth: 'optional' });
+  }
+
+  public async searchKnowledge(params: {
+    q?: string;
+    course?: string;
+    subjectCode?: string;
+    department?: string;
+    category?: AcademicDocumentCategoryTab;
+    documentType?: AcademicDocumentType;
+    documentId?: string;
+    chapterId?: string;
+    topicId?: string;
+    verifiedOnly?: boolean;
+    limit?: number;
+    offset?: number;
+  }): Promise<
+    KnowledgeRetrievalResultDto & {
+      pagination: { limit: number; offset: number; count: number; total: number };
+    }
+  > {
+    const query = new URLSearchParams();
+    if (params.q) query.set('q', params.q);
+    if (params.course) query.set('course', params.course);
+    if (params.subjectCode) query.set('subjectCode', params.subjectCode);
+    if (params.department) query.set('department', params.department);
+    if (params.category && params.category !== 'all') query.set('category', params.category);
+    if (params.documentType) query.set('documentType', params.documentType);
+    if (params.documentId) query.set('documentId', params.documentId);
+    if (params.chapterId) query.set('chapterId', params.chapterId);
+    if (params.topicId) query.set('topicId', params.topicId);
+    if (params.verifiedOnly) query.set('verifiedOnly', 'true');
+    if (params.limit !== undefined) query.set('limit', String(params.limit));
+    if (params.offset !== undefined) query.set('offset', String(params.offset));
+    return this.request('GET', `/knowledge/search?${query.toString()}`, { auth: 'optional' });
+  }
+
+  public async getTopicKnowledgeContext(payload: {
+    topicTitle: string;
+    query?: string;
+    topicId?: string;
+    subjectCode?: string;
+    course?: string;
+    department?: string;
+    subtopics?: string[];
+    keywords?: string[];
+    documentIds?: string[];
+    includeAiSynthesis?: boolean;
+    verifiedOnly?: boolean;
+  }): Promise<KnowledgeTopicContextDto> {
+    return this.request('POST', '/knowledge/topic-context', {
+      auth: 'optional',
+      body: payload,
+    });
+  }
+
+  public async compareKnowledgeSources(payload: {
+    topicTitle: string;
+    query?: string;
+    subjectCode?: string;
+    topicId?: string;
+    documentIds?: string[];
+  }): Promise<{
+    comparison: MultiSourceComparisonDto;
+    matchedBooks: MatchedReferenceBookDto[];
+    passagesCount: number;
+  }> {
+    return this.request('POST', '/knowledge/compare', {
+      auth: 'optional',
+      body: payload,
+    });
+  }
+
+  public async fetchDocumentPdfBytes(documentId: string): Promise<ArrayBuffer> {
+    if (!this.baseUrl) {
+      throw new ApiClientError(
+        0,
+        'BACKEND_UNCONFIGURED',
+        'Backend API URL (VITE_API_BASE_URL) is not configured. Running in local offline mode.'
+      );
+    }
+
+    const headers: Record<string, string> = {};
+    const token = this.authTokenProvider ? await this.authTokenProvider() : null;
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const controller = new AbortController();
+    const timeoutHandle = setTimeout(() => controller.abort(), Math.max(this.timeoutMs, 60000));
+    const targetUrl = `${this.baseUrl}/api/${this.apiVersion}/documents/${encodeURIComponent(
+      documentId
+    )}/file`;
+
+    try {
+      const response = await this.fetchImpl(targetUrl, {
+        method: 'GET',
+        headers,
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        const contentType = response.headers.get('Content-Type') ?? '';
+        if (contentType.includes('application/json')) {
+          const errEnv = (await response.json()) as ApiErrorEnvelope;
+          throw new ApiClientError(
+            response.status,
+            errEnv.error?.code ?? 'FILE_FETCH_FAILED',
+            errEnv.error?.message ?? `Failed to download PDF (${response.status}).`,
+            errEnv.requestId
+          );
+        }
+        throw new ApiClientError(
+          response.status,
+          'FILE_FETCH_FAILED',
+          `Failed to download PDF (${response.status}).`
+        );
+      }
+
+      return await response.arrayBuffer();
+    } finally {
+      clearTimeout(timeoutHandle);
+    }
+  }
+
   private async request<T>(
     method: string,
     routePath: string,
     options: {
       auth: boolean | 'optional';
       body?: unknown;
+    }
+  ): Promise<T> {
+    return this.requestRaw<T>(method, routePath, {
+      auth: options.auth,
+      rawBody: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      contentType: options.body !== undefined ? 'application/json' : undefined,
+    });
+  }
+
+  private async requestRaw<T>(
+    method: string,
+    routePath: string,
+    options: {
+      auth: boolean | 'optional';
+      rawBody?: BodyInit;
+      contentType?: string;
+      timeoutMs?: number;
     }
   ): Promise<T> {
     if (!this.baseUrl) {
@@ -206,6 +570,10 @@ export class PharmaLabApiClient {
       Accept: 'application/json',
     };
 
+    if (options.contentType) {
+      headers['Content-Type'] = options.contentType;
+    }
+
     if (options.auth === true || options.auth === 'optional') {
       const token = this.authTokenProvider ? await this.authTokenProvider() : null;
       if (token) {
@@ -219,21 +587,16 @@ export class PharmaLabApiClient {
       }
     }
 
-    let requestBody: string | undefined;
-    if (options.body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-      requestBody = JSON.stringify(options.body);
-    }
-
     const controller = new AbortController();
-    const timeoutHandle = setTimeout(() => controller.abort(), this.timeoutMs);
+    const effectiveTimeout = options.timeoutMs ?? this.timeoutMs;
+    const timeoutHandle = setTimeout(() => controller.abort(), effectiveTimeout);
     const targetUrl = `${this.baseUrl}/api/${this.apiVersion}${routePath}`;
 
     try {
       const response = await this.fetchImpl(targetUrl, {
         method,
         headers,
-        body: requestBody,
+        body: options.rawBody,
         signal: controller.signal,
       });
 
@@ -267,7 +630,7 @@ export class PharmaLabApiClient {
         throw new ApiClientError(
           408,
           'REQUEST_TIMEOUT',
-          `Request timed out after ${this.timeoutMs}ms.`
+          `Request timed out after ${effectiveTimeout}ms.`
         );
       }
       throw new ApiClientError(
@@ -282,3 +645,4 @@ export class PharmaLabApiClient {
 }
 
 export const pharmalabApi = new PharmaLabApiClient();
+

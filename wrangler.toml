@@ -1,59 +1,13 @@
-# Cloudflare Workers configuration for PharmaLab Backend API (B1)
-# Replace placeholder D1 database_id values after running:
-#   npx wrangler d1 create pharmlab-db-dev
-#   npx wrangler d1 create pharmlab-db-prod
-# Replace R2 bucket names after running:
-#   npx wrangler r2 bucket create pharmlab-resources-dev
-#   npx wrangler r2 bucket create pharmlab-resources-prod
+# Cloudflare Pages configuration for PharmaLab Frontend (React + Vite 5 + PWA SPA)
+#
+# Build command:  bun run build
+# Output folder:  dist
+#
+# IMPORTANT:
+# - Frontend deploys strictly to Cloudflare Pages (not Workers Static Assets / Vite autoconfig).
+# - Backend API Worker (`pharmlab-api` / `pharmlab-api-prod`) is configured separately in `worker/wrangler.toml`.
+# - Set `VITE_API_BASE_URL` in Cloudflare Pages Build Environment Variables (never store backend secrets here).
 
-name = "pharmlab-api"
-main = "worker/src/index.ts"
+name = "pharmlab"
 compatibility_date = "2025-10-01"
-workers_dev = true
-
-[vars]
-ENVIRONMENT = "development"
-API_VERSION = "v1"
-ALLOWED_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173"
-# Set FIREBASE_PROJECT_ID via `.dev.vars` locally or `npx wrangler secret put FIREBASE_PROJECT_ID --env ""`
-# FIREBASE_PROJECT_ID = ""
-RATE_LIMIT_MAX_REQUESTS = "60"
-RATE_LIMIT_WINDOW_SECONDS = "60"
-MAX_REQUEST_BODY_BYTES = "1048576"
-MAX_UPLOAD_BYTES = "26214400"
-LOG_LEVEL = "debug"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "pharmlab-db-dev"
-database_id = "00000000-0000-0000-0000-000000000000"
-migrations_dir = "migrations"
-
-[[r2_buckets]]
-binding = "STORAGE"
-bucket_name = "pharmlab-resources-dev"
-
-[env.production]
-name = "pharmlab-api-prod"
-
-[env.production.vars]
-ENVIRONMENT = "production"
-API_VERSION = "v1"
-ALLOWED_ORIGINS = "https://pharmlab.pages.dev"
-# Set via `npx wrangler secret put FIREBASE_PROJECT_ID --env production` or uncomment below with your real Project ID
-# FIREBASE_PROJECT_ID = ""
-RATE_LIMIT_MAX_REQUESTS = "120"
-RATE_LIMIT_WINDOW_SECONDS = "60"
-MAX_REQUEST_BODY_BYTES = "1048576"
-MAX_UPLOAD_BYTES = "52428800"
-LOG_LEVEL = "info"
-
-[[env.production.d1_databases]]
-binding = "DB"
-database_name = "pharmlab-db-prod"
-database_id = "00000000-0000-0000-0000-000000000000"
-migrations_dir = "migrations"
-
-[[env.production.r2_buckets]]
-binding = "STORAGE"
-bucket_name = "pharmlab-resources-prod"
+pages_build_output_dir = "dist"

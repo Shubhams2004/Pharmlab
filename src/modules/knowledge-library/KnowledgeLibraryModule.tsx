@@ -16,6 +16,13 @@ import {
   KnowledgeJumpTarget,
   useLibraryNavigation
 } from '../../context/LibraryNavigationContext';
+import { pharmalabApi } from '../../services/api';
+import type {
+  AcademicDocumentCategoryTab,
+  AcademicDocumentDto
+} from '../../services/api/types';
+import CloudIngestionPanel from './CloudIngestionPanel';
+import UnifiedAcademicSearch from './UnifiedAcademicSearch';
 import {
   deleteBook,
   getAllBooks,
@@ -44,12 +51,18 @@ const CATEGORY_OPTIONS: Array<{ id: DocumentCategory; label: string }> = [
   { id: 'research', label: 'Research Paper' }
 ];
 
-const CATEGORY_FILTER_TABS: Array<{ id: 'all' | DocumentCategory; label: string }> = [
-  { id: 'all', label: 'All Books' },
-  { id: 'textbook', label: 'Textbooks' },
-  { id: 'manual', label: 'Lab Manuals' },
-  { id: 'notes', label: 'Notes' },
-  { id: 'research', label: 'Research' }
+const CATEGORY_FILTER_TABS: Array<{
+  id: AcademicDocumentCategoryTab;
+  localCategory: 'all' | DocumentCategory;
+  label: string;
+}> = [
+  { id: 'all', localCategory: 'all', label: 'All Documents' },
+  { id: 'textbooks', localCategory: 'textbook', label: 'Textbooks' },
+  { id: 'reference_books', localCategory: 'textbook', label: 'Reference Books' },
+  { id: 'pharmacopoeias', localCategory: 'manual', label: 'Pharmacopoeias' },
+  { id: 'practical_manuals', localCategory: 'manual', label: 'Practical Manuals' },
+  { id: 'research_papers', localCategory: 'research', label: 'Research Papers' },
+  { id: 'official_documents', localCategory: 'notes', label: 'Official Documents' }
 ];
 
 function formatBytes(bytes: number): string {
@@ -85,6 +98,11 @@ export default function KnowledgeLibraryModule({
   });
 
   const [activeBookId, setActiveBookId] = useState<string | null>(null);
+  const [activeCloudBook, setActiveCloudBook] = useState<{
+    meta: LibraryBookMeta;
+    pageNumber: number;
+    documentId: string;
+  } | null>(null);
   const [readerJump, setReaderJump] = useState<{
     pageNumber?: number | null;
     searchQuery?: string | null;
@@ -98,8 +116,11 @@ export default function KnowledgeLibraryModule({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
 
+  const [libraryView, setLibraryView] = useState<'library' | 'search'>('library');
+  const [deepLinkSearchQuery, setDeepLinkSearchQuery] = useState<string | null>(null);
+  const [cloudJumpError, setCloudJumpError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | DocumentCategory>('all');
+  const [unifiedCategoryTab, setUnifiedCategoryTab] = useState<AcademicDocumentCategoryTab>('all');
   const [departmentFilter, setDepartmentFilter] = useState<'all' | BookDepartmentTag>('all');
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -131,10 +152,75 @@ export default function KnowledgeLibraryModule({
     refreshLibrary();
   }, [refreshLibrary]);
 
-  // Handle cross-module deep links to a specific book/page/query
+  const openCloudDocumentById = useCallback(async (documentId: string, pageNumber = 1) => {
+    setCloudJumpError(null);
+    if (!pharmalabApi.isConfigured()) {
+      setCloudJumpError('Cloud backend API is not configured; cannot open remote R2 PDF document.');
+      return;
+    }
+    try {
+      const bundle = await pharmalabApi.getDocumentDetails(documentId);
+      const localCat: DocumentCategory =
+        bundle.document.document_type === 'research_paper'
+          ? 'research'
+          : bundle.document.document_type === 'practical_manual' ||
+              bundle.document.document_type === 'lab_manual'
+            ? 'manual'
+            : bundle.document.document_type === 'academic_notes'
+              ? 'notes'
+              : 'textbook';
+      const meta: LibraryBookMeta = {
+        id: bundle.document.id,
+        title: bundle.document.title,
+        fileName: bundle.document.file_name || `${bundle.document.id}.pdf`,
+        fileSize: bundle.document.file_size_bytes || 0,
+        pageCount: Math.max(1, bundle.document.page_count || 1),
+        uploadedAt: Date.parse(bundle.document.created_at) || Date.now(),
+        lastOpenedAt: Date.now(),
+        lastReadPage: Math.max(1, pageNumber),
+        hasSearchableText: bundle.document.searchable_pages_count > 0,
+        searchablePagesCount: bundle.document.searchable_pages_count || 0,
+        isScannedOrEmpty: bundle.document.is_scanned_pdf === 1,
+        extractionStatus:
+          bundle.document.is_scanned_pdf === 1
+            ? 'no-text'
+            : bundle.document.processing_status === 'partial'
+              ? 'partial'
+              : 'ready',
+        category: localCat,
+        authors: bundle.document.authors || undefined,
+        edition: bundle.document.edition || undefined,
+        publisher: bundle.document.publisher || undefined,
+        isbn: bundle.document.isbn_or_doi || undefined,
+        textSourceKind: 'pdf_text'
+      };
+      setActiveCloudBook({ meta, pageNumber, documentId: bundle.document.id });
+    } catch (err) {
+      setCloudJumpError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load requested cloud document page.'
+      );
+    }
+  }, []);
+
+  // Handle cross-module deep links to a specific book/cloud-doc/page/search tab
   useEffect(() => {
     if (!jumpTarget || !jumpTarget.nonce) return;
-    if (jumpTarget.bookId) {
+    if (jumpTarget.initialTab === 'search') {
+      setLibraryView('search');
+      if (jumpTarget.searchQuery) {
+        setDeepLinkSearchQuery(jumpTarget.searchQuery);
+      }
+    } else if (jumpTarget.initialTab === 'library') {
+      setLibraryView('library');
+    }
+
+    if (jumpTarget.cloudDocumentId) {
+      setActiveBookId(null);
+      openCloudDocumentById(jumpTarget.cloudDocumentId, jumpTarget.pageNumber || 1);
+    } else if (jumpTarget.bookId) {
+      setActiveCloudBook(null);
       setActiveBookId(jumpTarget.bookId);
       setReaderJump({
         pageNumber: jumpTarget.pageNumber,
@@ -143,8 +229,9 @@ export default function KnowledgeLibraryModule({
       });
     } else {
       setActiveBookId(null);
+      setActiveCloudBook(null);
     }
-  }, [jumpTarget]);
+  }, [jumpTarget, openCloudDocumentById]);
 
   const handleFilesSelected = useCallback(
     async (fileList: FileList | null) => {
@@ -280,11 +367,53 @@ export default function KnowledgeLibraryModule({
     [recordActivity]
   );
 
+  const handleOpenCloudPdfPage = useCallback(
+    (doc: AcademicDocumentDto, pageNumber: number) => {
+      const localCat: DocumentCategory =
+        doc.document_type === 'research_paper'
+          ? 'research'
+          : doc.document_type === 'practical_manual' || doc.document_type === 'lab_manual'
+            ? 'manual'
+            : doc.document_type === 'academic_notes'
+              ? 'notes'
+              : 'textbook';
+      const meta: LibraryBookMeta = {
+        id: doc.id,
+        title: doc.title,
+        fileName: doc.file_name || `${doc.id}.pdf`,
+        fileSize: doc.file_size_bytes || 0,
+        pageCount: Math.max(1, doc.page_count || 1),
+        uploadedAt: Date.parse(doc.created_at) || Date.now(),
+        lastOpenedAt: Date.now(),
+        lastReadPage: Math.max(1, pageNumber),
+        hasSearchableText: doc.searchable_pages_count > 0,
+        searchablePagesCount: doc.searchable_pages_count || 0,
+        isScannedOrEmpty: doc.is_scanned_pdf === 1,
+        extractionStatus:
+          doc.is_scanned_pdf === 1
+            ? 'no-text'
+            : doc.processing_status === 'partial'
+              ? 'partial'
+              : 'ready',
+        category: localCat,
+        authors: doc.authors || undefined,
+        edition: doc.edition || undefined,
+        publisher: doc.publisher || undefined,
+        isbn: doc.isbn_or_doi || undefined,
+        textSourceKind: 'pdf_text'
+      };
+      setActiveCloudBook({ meta, pageNumber, documentId: doc.id });
+    },
+    []
+  );
+
   const filteredBooks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const activeTabMeta =
+      CATEGORY_FILTER_TABS.find((t) => t.id === unifiedCategoryTab) || CATEGORY_FILTER_TABS[0];
     return books.filter((book) => {
       const matchesCat =
-        categoryFilter === 'all' || book.category === categoryFilter;
+        activeTabMeta.localCategory === 'all' || book.category === activeTabMeta.localCategory;
       const matchesDept =
         departmentFilter === 'all' ||
         (book.department || 'all') === departmentFilter;
@@ -294,7 +423,20 @@ export default function KnowledgeLibraryModule({
         book.fileName.toLowerCase().includes(q);
       return matchesCat && matchesDept && matchesQuery;
     });
-  }, [books, searchQuery, categoryFilter, departmentFilter]);
+  }, [books, searchQuery, unifiedCategoryTab, departmentFilter]);
+
+  if (activeCloudBook) {
+    return (
+      <PdfReader
+        book={activeCloudBook.meta}
+        onBack={() => setActiveCloudBook(null)}
+        onBookProgressChange={() => {}}
+        initialPage={activeCloudBook.pageNumber}
+        jumpNonce={activeCloudBook.pageNumber}
+        loadPdfBuffer={() => pharmalabApi.fetchDocumentPdfBytes(activeCloudBook.documentId)}
+      />
+    );
+  }
 
   if (activeBook) {
     return (
@@ -341,6 +483,32 @@ export default function KnowledgeLibraryModule({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setLibraryView('library')}
+              className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors ${
+                libraryView === 'library'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              Repository &amp; Ingestion
+            </button>
+            <button
+              type="button"
+              onClick={() => setLibraryView('search')}
+              className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors inline-flex items-center gap-1.5 ${
+                libraryView === 'search'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Unified Academic Search</span>
+            </button>
+          </div>
+
           <input
             ref={fileInputRef}
             type="file"
@@ -459,7 +627,7 @@ export default function KnowledgeLibraryModule({
       )}
 
       {/* Error / Status Notices */}
-      {(uploadError || libraryError) && (
+      {(uploadError || libraryError || cloudJumpError) && (
         <div
           role="alert"
           className="bg-rose-500/10 border border-rose-500/35 rounded-2xl p-4 flex items-start justify-between gap-3"
@@ -467,7 +635,7 @@ export default function KnowledgeLibraryModule({
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
             <div className="text-sm text-rose-900 dark:text-rose-200">
-              {uploadError || libraryError}
+              {uploadError || libraryError || cloudJumpError}
             </div>
           </div>
           <button
@@ -475,6 +643,7 @@ export default function KnowledgeLibraryModule({
             onClick={() => {
               setUploadError(null);
               setLibraryError(null);
+              setCloudJumpError(null);
             }}
             className="p-1 rounded-lg text-rose-700 dark:text-rose-300 hover:bg-rose-500/15 shrink-0"
             aria-label="Dismiss error"
@@ -501,6 +670,20 @@ export default function KnowledgeLibraryModule({
         </div>
       )}
 
+      {libraryView === 'search' ? (
+        <UnifiedAcademicSearch
+          localBooks={books}
+          initialQuery={deepLinkSearchQuery}
+          onOpenLocalBookPage={(bookId, pageNumber, q) => {
+            const target = books.find((b) => b.id === bookId);
+            if (target) {
+              openBookReader(target, { pageNumber, searchQuery: q, nonce: Date.now() });
+            }
+          }}
+          onOpenCloudDocumentIdPage={openCloudDocumentById}
+        />
+      ) : (
+        <>
       {/* Search, Filter & Storage Summary */}
       <section className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
@@ -530,9 +713,9 @@ export default function KnowledgeLibraryModule({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setCategoryFilter(tab.id)}
+                onClick={() => setUnifiedCategoryTab(tab.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  categoryFilter === tab.id
+                  unifiedCategoryTab === tab.id
                     ? 'bg-emerald-600 text-white'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
@@ -573,6 +756,13 @@ export default function KnowledgeLibraryModule({
           </p>
         </div>
       )}
+
+      {/* B2 Cloud Document Ingestion Engine & Source-Based Index */}
+      <CloudIngestionPanel
+        activeCategoryTab={unifiedCategoryTab}
+        activeDepartment={departmentFilter}
+        onOpenOriginalPdfPage={handleOpenCloudPdfPage}
+      />
 
       {/* Continue Reading Strip */}
       {!loadingLibrary && continueBooks.length > 0 && (
@@ -657,7 +847,7 @@ export default function KnowledgeLibraryModule({
             type="button"
             onClick={() => {
               setSearchQuery('');
-              setCategoryFilter('all');
+              setUnifiedCategoryTab('all');
               setDepartmentFilter('all');
             }}
             className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
@@ -790,6 +980,8 @@ export default function KnowledgeLibraryModule({
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

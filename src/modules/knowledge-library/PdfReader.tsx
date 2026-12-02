@@ -91,6 +91,7 @@ interface PdfReaderProps {
   initialPage?: number | null;
   initialSearchQuery?: string | null;
   jumpNonce?: number;
+  loadPdfBuffer?: () => Promise<ArrayBuffer | null>;
 }
 
 type SidePanelTab = 'search' | 'thumbs' | 'toc' | 'bookmarks' | 'notes' | 'info';
@@ -157,7 +158,8 @@ export default function PdfReader({
   onBookMetaChange,
   initialPage,
   initialSearchQuery,
-  jumpNonce
+  jumpNonce,
+  loadPdfBuffer
 }: PdfReaderProps) {
   const { openVisualLibrary, setWorkspaceSection, preferences } = useLibraryNavigation();
   const savedState = useMemo(() => readSavedReaderState(book.id), [book.id]);
@@ -475,7 +477,7 @@ export default function PdfReader({
 
       try {
         const [buffer, storedPages, storedBookmarks, storedNotes] = await Promise.all([
-          getBookFile(book.id),
+          loadPdfBuffer ? loadPdfBuffer() : getBookFile(book.id),
           getBookPages(book.id),
           getBookmarks(book.id),
           getBookNotes(book.id)

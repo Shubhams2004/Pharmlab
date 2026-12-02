@@ -64,3 +64,28 @@ export async function readBoundedJsonBody<T = Record<string, unknown>>(
     throw new BadRequestError('Malformed JSON payload.');
   }
 }
+
+export async function readBoundedMultipartFormData(
+  request: Request,
+  maxBytes: number
+): Promise<FormData> {
+  const contentType = request.headers.get('Content-Type') ?? '';
+  if (!contentType.toLowerCase().includes('multipart/form-data')) {
+    throw new UnsupportedMediaTypeError('Content-Type must be multipart/form-data.');
+  }
+
+  const contentLengthHeader = request.headers.get('Content-Length');
+  if (contentLengthHeader) {
+    const declaredLength = Number.parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes + 65536) {
+      throw new PayloadTooLargeError(maxBytes);
+    }
+  }
+
+  try {
+    return await request.formData();
+  } catch {
+    throw new BadRequestError('Malformed multipart/form-data upload payload.');
+  }
+}
+

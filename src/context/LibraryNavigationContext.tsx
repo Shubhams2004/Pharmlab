@@ -27,8 +27,10 @@ export type {
 
 export interface KnowledgeJumpTarget {
   bookId?: string | null;
+  cloudDocumentId?: string | null;
   pageNumber?: number | null;
   searchQuery?: string | null;
+  initialTab?: 'library' | 'search' | null;
   nonce: number;
 }
 

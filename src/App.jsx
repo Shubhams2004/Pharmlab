@@ -54,8 +54,10 @@ export default function App() {
   });
   const [knowledgeJump, setKnowledgeJump] = useState({
     bookId: null,
+    cloudDocumentId: null,
     pageNumber: null,
     searchQuery: null,
+    initialTab: null,
     nonce: 0
   });
   const [visualJump, setVisualJump] = useState({
@@ -352,8 +354,10 @@ export default function App() {
     (opts = {}) => {
       setKnowledgeJump((prev) => ({
         bookId: opts.bookId ?? null,
+        cloudDocumentId: opts.cloudDocumentId ?? null,
         pageNumber: opts.pageNumber ?? null,
         searchQuery: opts.searchQuery ?? null,
+        initialTab: opts.initialTab ?? null,
         nonce: prev.nonce + 1
       }));
       navigateTo('knowledge_library');

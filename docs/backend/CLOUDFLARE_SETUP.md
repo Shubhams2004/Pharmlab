@@ -1,17 +1,21 @@
-# Cloudflare Provisioning, Migration & Deployment Guide (B1.1)
+# Cloudflare Provisioning, Migration & Deployment Guide
 
 All services used in PharmaLab operate within Cloudflare and Firebase free tiers.
 
-## Current Provisioning & Configuration Status
+## Architecture Separation (Frontend Pages vs. Backend Worker)
 
-- **Local Development Emulation (Verified)**:
-  - `migrations/0001_initial_schema.sql` applied cleanly to local Miniflare D1 (`pharmlab-db-dev`).
-  - Worker TypeScript check (`npm run worker:typecheck`), dry-run builds (`npm run worker:build`, `npm run worker:build:prod`), and end-to-end verification tests (`npm run worker:test`) pass.
-- **Remote Cloudflare Account (Requires User Authentication)**:
-  - `npx wrangler whoami` shows Wrangler is not yet authenticated in this environment (`CLOUDFLARE_API_TOKEN` / OAuth session absent).
-  - Remote D1 databases (`pharmlab-db-dev`, `pharmlab-db-prod`), R2 buckets (`pharmlab-resources-dev`, `pharmlab-resources-prod`), and Workers (`pharmlab-api`, `pharmlab-api-prod`) cannot be provisioned remotely until you authenticate.
-- **Firebase Authentication (`FIREBASE_PROJECT_ID`)**:
-  - Not yet configured (`""` in `wrangler.toml`). Authenticated routes fail closed with `503 AUTH_NOT_CONFIGURED` until a real Firebase Project ID is supplied.
+PharmaLab maintains two completely independent Cloudflare deployment targets:
+
+- **Frontend (Cloudflare Pages — `/wrangler.toml`)**
+  - Stack: React 18 + Vite 5.4.21 + Tailwind CSS + `vite-plugin-pwa` (Workbox offline PWA)
+  - Build command: `bun run build`
+  - Build output directory: `dist`
+  - Uses Cloudflare Pages static hosting (`pages_build_output_dir = "dist"`). Do **not** deploy the frontend through Cloudflare Workers Builds / `wrangler deploy --autoconfig` (which expects Vite 6+/7+ for framework SSR adapters and is unnecessary for static Pages).
+- **Backend API (Cloudflare Workers — `/worker/wrangler.toml`)**
+  - Worker names: `pharmlab-api` (development) and `pharmlab-api-prod` (production)
+  - Entrypoint: `worker/src/index.ts`
+  - Bindings: Cloudflare D1 (`DB`) + Cloudflare R2 (`STORAGE`) + Firebase ID Token verification (`FIREBASE_PROJECT_ID`)
+  - All backend scripts in `package.json` explicitly pass `--config worker/wrangler.toml`.
 
 ---
 
@@ -22,7 +26,7 @@ Interactive browser login (recommended locally):
 npx wrangler login
 npx wrangler whoami
 ```
-*(In headless CI environments, export `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` instead without committing them.)*
+*(In headless CI environments, export `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as encrypted CI secrets — never commit credentials.)*
 
 ## 2. Check Existing & Provision Cloudflare D1 Databases
 
@@ -35,7 +39,7 @@ Create missing databases only:
 npx wrangler d1 create pharmlab-db-dev
 npx wrangler d1 create pharmlab-db-prod
 ```
-Copy each returned `database_id` UUID into `wrangler.toml`:
+Copy each returned `database_id` UUID into `worker/wrangler.toml`:
 - Development (`[[d1_databases]]` -> `database_name = "pharmlab-db-dev"`)
 - Production (`[[env.production.d1_databases]]` -> `database_name = "pharmlab-db-prod"`)
 
@@ -55,9 +59,9 @@ npx wrangler r2 bucket create pharmlab-resources-prod
 
 Check migration status before applying:
 ```bash
-npx wrangler d1 migrations list pharmlab-db-dev --local
-npx wrangler d1 migrations list pharmlab-db-dev --remote
-npx wrangler d1 migrations list pharmlab-db-prod --remote --env production
+npx wrangler d1 migrations list pharmlab-db-dev --config worker/wrangler.toml --local
+npx wrangler d1 migrations list pharmlab-db-dev --config worker/wrangler.toml --remote
+npx wrangler d1 migrations list pharmlab-db-prod --config worker/wrangler.toml --remote --env production
 ```
 Apply pending migrations:
 ```bash
@@ -67,8 +71,8 @@ npm run d1:migrate:prod:remote
 ```
 Verify tables and indexes after migrating:
 ```bash
-npx wrangler d1 execute pharmlab-db-dev --remote --command "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'index') ORDER BY type, name;"
-npx wrangler d1 execute pharmlab-db-prod --remote --env production --command "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'index') ORDER BY type, name;"
+npx wrangler d1 execute pharmlab-db-dev --config worker/wrangler.toml --remote --command "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'index') ORDER BY type, name;"
+npx wrangler d1 execute pharmlab-db-prod --config worker/wrangler.toml --remote --env production --command "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'index') ORDER BY type, name;"
 ```
 
 ## 5. Obtain & Configure `FIREBASE_PROJECT_ID`
@@ -78,24 +82,26 @@ No Firebase service-account private key is required. To find your Firebase Proje
 2. Click the gear icon (**Project settings**) -> **General**.
 3. Copy the **Project ID** (e.g., `pharmlab-app-12345`, **not** the display name or Project number).
 
-Configure it safely:
-- **Local `wrangler dev`** — create `.dev.vars` (git-ignored):
+Configure it safely on the **Backend Worker only**:
+- **Local `wrangler dev`** — create `worker/.dev.vars` (git-ignored):
   ```ini
   FIREBASE_PROJECT_ID=your-actual-firebase-project-id
   ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
   ```
-- **Deployed Workers** — either set `FIREBASE_PROJECT_ID` as a Worker variable/secret per environment:
+- **Deployed Workers** — set `FIREBASE_PROJECT_ID` as a Worker secret per environment:
   ```bash
-  npx wrangler secret put FIREBASE_PROJECT_ID --env ""
-  npx wrangler secret put FIREBASE_PROJECT_ID --env production
+  npx wrangler secret put FIREBASE_PROJECT_ID --config worker/wrangler.toml --env ""
+  npx wrangler secret put FIREBASE_PROJECT_ID --config worker/wrangler.toml --env production
   ```
-  *(Note: If you set `FIREBASE_PROJECT_ID` via `wrangler secret put`, remove or keep `FIREBASE_PROJECT_ID = ""` omitted from `[vars]` in `wrangler.toml` so secrets aren't overwritten by empty `[vars]`.)*
+  *(Optional: if you enable AI-grounded synthesis in B3, set `GEMINI_API_KEY` the same way on the Worker — never on the frontend.)*
 
-## 6. Deploy Workers & Verify Live Endpoints
+## 6. Deploy Backend Worker & Verify Live Endpoints
 
 Deploy Development first:
 ```bash
 npm run worker:typecheck
+npm run worker:build
+npm run worker:test
 npm run worker:deploy:dev
 ```
 Verify Development Worker URL (`https://pharmlab-api.<your-subdomain>.workers.dev`):
@@ -106,13 +112,14 @@ curl -s https://pharmlab-api.<your-subdomain>.workers.dev/api/v1/resources
 curl -i https://pharmlab-api.<your-subdomain>.workers.dev/api/v1/users/me
 ```
 
-After Development verification passes and `ALLOWED_ORIGINS` + `database_id` + `FIREBASE_PROJECT_ID` are confirmed, deploy Production:
+After Development verification passes and `ALLOWED_ORIGINS`, `database_id`, and `FIREBASE_PROJECT_ID` are confirmed, deploy Production:
 ```bash
+npm run worker:build:prod
 npm run worker:deploy:prod
 ```
 Production Worker URL format: `https://pharmlab-api-prod.<your-subdomain>.workers.dev`
 
-## 7. Connect Frontend (`VITE_API_BASE_URL`)
+## 7. Deploy Frontend to Cloudflare Pages (`VITE_API_BASE_URL`)
 
 Existing `localStorage` and `IndexedDB` workflows continue working 100% offline whenever `VITE_API_BASE_URL` is unset.
 
@@ -121,8 +128,17 @@ Existing `localStorage` and `IndexedDB` workflows continue working 100% offline 
   VITE_API_BASE_URL=http://localhost:8787
   ```
   or your deployed development Worker URL.
-- **Cloudflare Pages production**:
-  - Build command: `npm run build`
-  - Build output directory: `dist`
-  - Environment variable: `VITE_API_BASE_URL=https://pharmlab-api-prod.<your-subdomain>.workers.dev`
-  - Ensure your Cloudflare Pages origin (`https://<project>.pages.dev` or custom domain) is included in `ALLOWED_ORIGINS` on `[env.production.vars]` inside `wrangler.toml`.
+- **Cloudflare Pages Dashboard (Git Integration)**:
+  1. Go to **Workers & Pages -> Create -> Pages -> Connect to Git** *(use **Pages**, not Workers Builds)*.
+  2. **Framework preset**: `None` (or `Vite` with custom build settings below).
+  3. **Build command**: `bun run build`
+  4. **Build output directory**: `dist`
+  5. **Root directory**: `/` *(leave empty / root)*
+  6. **Environment variables (Build)**: `VITE_API_BASE_URL=https://pharmlab-api-prod.<your-subdomain>.workers.dev` *(leave empty for standalone offline mode; never put backend secrets here)*.
+  7. Ensure your Cloudflare Pages origin (`https://<project>.pages.dev` or custom domain) is included in `ALLOWED_ORIGINS` under `[env.production.vars]` inside `worker/wrangler.toml`.
+- **CLI Frontend Deploy (Direct Upload to Pages)**:
+  ```bash
+  bun install --frozen-lockfile
+  bun run build
+  bun run pages:deploy
+  ```

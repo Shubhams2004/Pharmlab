@@ -25,6 +25,11 @@ export function registerSystemRoutes(router: ApiRouter, apiPrefix: string): void
             provider: 'firebase-id-token-rs256',
             configured: config.bindings.firebaseAuthConfigured,
           },
+          aiSynthesis: {
+            provider: 'gemini-api-optional',
+            configured: config.bindings.geminiConfigured,
+            model: 'gemini-4-hydrogen',
+          },
           readyForAuthenticatedWrites,
         },
         policies: {

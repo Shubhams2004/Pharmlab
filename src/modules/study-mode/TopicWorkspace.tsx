@@ -54,6 +54,7 @@ import { VisualMediaItem } from '../visual-library/types';
 import VisualThumbnail from '../visual-library/VisualThumbnail';
 import Asset3DConnector from '../assets-3d/Asset3DConnector';
 import { getAllVisuals } from '../visual-library/visualDb';
+import SourceGroundedStudyPanel from './SourceGroundedStudyPanel';
 import {
   getBuiltInReferenceMatchesForTopic,
   runTopicContentAcquisition,
@@ -1026,8 +1027,13 @@ export default function TopicWorkspace({
       {/* TAB 1: STRUCTURED ADAPTIVE LEARNING */}
       {activeTab === 'learn' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left 8 cols: Adaptive Sections */}
+          {/* Left 8 cols: Source-Grounded B3 Panel + Adaptive Sections */}
           <div className="lg:col-span-8 space-y-4">
+            <SourceGroundedStudyPanel
+              syllabus={syllabus}
+              subject={subject}
+              topic={topic}
+            />
             {adaptiveSections.map((sec) => {
               if (
                 sec.blocks.length === 0 &&

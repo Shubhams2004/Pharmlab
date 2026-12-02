@@ -12,10 +12,12 @@ export interface AppConfig {
   maxRequestBodyBytes: number;
   maxUploadBytes: number;
   logLevel: LogLevel;
+  geminiApiKey: string | null;
   bindings: {
     d1Configured: boolean;
     r2Configured: boolean;
     firebaseAuthConfigured: boolean;
+    geminiConfigured: boolean;
   };
 }
 
@@ -66,6 +68,7 @@ function parseAllowedOrigins(raw: string | undefined, env: 'development' | 'stag
 export function loadConfig(env: Env): AppConfig {
   const environment = normalizeEnvironment(env.ENVIRONMENT);
   const firebaseProjectId = env.FIREBASE_PROJECT_ID?.trim() || null;
+  const geminiApiKey = env.GEMINI_API_KEY?.trim() || null;
 
   return {
     environment,
@@ -77,10 +80,12 @@ export function loadConfig(env: Env): AppConfig {
     maxRequestBodyBytes: parsePositiveInt(env.MAX_REQUEST_BODY_BYTES, 1_048_576, 1024, 10_485_760),
     maxUploadBytes: parsePositiveInt(env.MAX_UPLOAD_BYTES, 26_214_400, 1024, 104_857_600),
     logLevel: normalizeLogLevel(env.LOG_LEVEL, environment),
+    geminiApiKey,
     bindings: {
       d1Configured: Boolean(env.DB),
       r2Configured: Boolean(env.STORAGE),
       firebaseAuthConfigured: Boolean(firebaseProjectId),
+      geminiConfigured: Boolean(geminiApiKey),
     },
   };
 }

@@ -20,13 +20,25 @@
 | `import_jobs` | Asynchronous resource ingestion job tracking (`queued`, `validating`, `processing`, `completed`, `failed`, `cancelled`) | `idx_import_jobs_user_status` |
 | `audit_records` | Append-only governance & security audit log (`actor_user_id`, `action`, `target_type`, `target_id`, `outcome`) | `idx_audit_actor_created`, `idx_audit_action_created` |
 
+## Tables (`migrations/0002_document_ingestion_engine.sql` — B2 Ingestion Engine)
+
+| Table | Purpose | Key Indexes |
+| --- | --- | --- |
+| `academic_documents` | Metadata, attribution, verification status, private `r2_object_key` pointer, page/search counts, and scanned PDF / processing status | `idx_acad_docs_owner`, `idx_acad_docs_type_dept`, `idx_acad_docs_access_status`, `idx_acad_docs_subject` |
+| `document_processing_jobs` | Pipeline stage progress (`upload -> validate -> extract -> structure -> index -> review -> complete`), counts, and warnings | `idx_doc_jobs_document` |
+| `document_chapters` | Hierarchical TOC / detected chapters with exact `start_page` / `end_page` and origin (`pdf_outline` vs `heading_heuristic`) | `idx_doc_chapters_doc_order` |
+| `document_pages` | Page-by-page extracted text, char/paragraph counts, `has_extractable_text`, and `is_scanned_suspect` flags | `idx_doc_pages_doc_page` |
+| `document_sections` | Structured headings, paragraphs, tabular `structured_json`, and figure captions marked strictly with `verification_status` | `idx_doc_sections_doc_page`, `idx_doc_sections_chapter` |
+| `document_figures` | Embedded PDF `/Image` XObject dimensions, filter, caption text, optional R2 JPEG key, and honest extraction notes | `idx_doc_figures_doc_page` |
+| `document_topic_mappings` | `Book -> Chapter -> Section -> Topic -> Page` links mapped to PCI B.Pharm syllabus topics (`auto_keyword_match` vs `manual`) | `idx_doc_topic_map_doc`, `idx_doc_topic_map_syllabus` |
+
 ## Migration Commands
 
 1. Create local/dev D1 database:
    ```bash
    npx wrangler d1 create pharmlab-db-dev
    ```
-   Copy the returned `database_id` into `wrangler.toml`.
+   Copy the returned `database_id` into `worker/wrangler.toml`.
 
 2. Apply migrations locally (for `wrangler dev`):
    ```bash
@@ -35,5 +47,5 @@
 
 3. Apply migrations to production D1:
    ```bash
-   npx wrangler d1 migrations apply pharmlab-db-prod --remote
+   npm run d1:migrate:prod:remote
    ```

@@ -8,7 +8,9 @@ import {
   MemorySlidingWindowRateLimiter,
   type RateLimiter,
 } from './middleware/rateLimit';
+import { registerDocumentsRoutes } from './routes/documentsRoutes';
 import { registerHealthRoutes } from './routes/healthRoutes';
+import { registerKnowledgeRoutes } from './routes/knowledgeRoutes';
 import { registerLibraryRoutes } from './routes/libraryRoutes';
 import { registerResourcesRoutes } from './routes/resourcesRoutes';
 import { ApiRouter } from './routes/router';
@@ -29,6 +31,8 @@ function buildRouter(apiVersion: string): ApiRouter {
   registerHealthRoutes(router, apiPrefix);
   registerSystemRoutes(router, apiPrefix);
   registerResourcesRoutes(router, apiPrefix);
+  registerDocumentsRoutes(router, apiPrefix);
+  registerKnowledgeRoutes(router, apiPrefix);
   registerUsersRoutes(router, apiPrefix);
   registerLibraryRoutes(router, apiPrefix);
 
