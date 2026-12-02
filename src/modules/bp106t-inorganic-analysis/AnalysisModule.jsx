@@ -77,7 +77,7 @@ export default function AnalysisModule() {
                 <input type="number" step="0.01" value={acidNormality} onChange={e => setAcidNormality(parseFloat(e.target.value) || 0)} className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono" />
               </div>
               <div>
-                <label className="block text-xs text-slate-400 mb-1>Analyte Acid Volume ($V_1$ mL)</label>
+                <label className="block text-xs text-slate-400 mb-1">Analyte Acid Volume ($V_1$ mL)</label>
                 <input type="number" step="0.1" value={acidVolume} onChange={e => setAcidVolume(parseFloat(e.target.value) || 0)} className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono" />
               </div>
               <div>

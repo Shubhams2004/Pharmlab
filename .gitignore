@@ -4,6 +4,7 @@ node_modules/
 # Build outputs
 dist/
 dist-ssr/
+dist-worker/
 
 # Logs
 logs/
@@ -13,10 +14,12 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Environment variables
+# Environment variables & Cloudflare local secrets
 .env
 .env.local
 .env.*.local
+.dev.vars
+.wrangler/
 
 # Editor & OS files
 .DS_Store
