@@ -1,10 +1,12 @@
 # Cloudflare Pages configuration for PharmaLab Frontend (React + Vite 5 + PWA SPA)
 #
-# Build command:  bun run build
-# Output folder:  dist
+# Build command:   bun run build
+# Output folder:   dist
+# Deploy command:  bun run pages:deploy   (`wrangler pages deploy dist --project-name pharmlab`)
 #
 # IMPORTANT:
-# - Frontend deploys strictly to Cloudflare Pages (not Workers Static Assets / Vite autoconfig).
+# - Frontend deploys strictly to Cloudflare Pages (not Workers Builds / `npx wrangler deploy` / Workers Static Assets).
+# - Running `npx wrangler deploy` at the repo root will fail (`Missing entry-point to Worker script or to assets directory`).
 # - Backend API Worker (`pharmlab-api` / `pharmlab-api-prod`) is configured separately in `worker/wrangler.toml`.
 # - Set `VITE_API_BASE_URL` in Cloudflare Pages Build Environment Variables (never store backend secrets here).
 

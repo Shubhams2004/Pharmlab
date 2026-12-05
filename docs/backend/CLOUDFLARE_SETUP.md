@@ -128,14 +128,20 @@ Existing `localStorage` and `IndexedDB` workflows continue working 100% offline 
   VITE_API_BASE_URL=http://localhost:8787
   ```
   or your deployed development Worker URL.
-- **Cloudflare Pages Dashboard (Git Integration)**:
-  1. Go to **Workers & Pages -> Create -> Pages -> Connect to Git** *(use **Pages**, not Workers Builds)*.
+- **Cloudflare Pages Dashboard (Git Integration — Recommended)**:
+  1. Go to **Workers & Pages -> Create -> Pages -> Connect to Git** *(use **Pages**, not Workers Builds; Workers Builds defaults to `npx wrangler deploy`, which fails on the root Pages `wrangler.toml` with `Missing entry-point to Worker script or to assets directory`)*.
   2. **Framework preset**: `None` (or `Vite` with custom build settings below).
   3. **Build command**: `bun run build`
   4. **Build output directory**: `dist`
   5. **Root directory**: `/` *(leave empty / root)*
   6. **Environment variables (Build)**: `VITE_API_BASE_URL=https://pharmlab-api-prod.<your-subdomain>.workers.dev` *(leave empty for standalone offline mode; never put backend secrets here)*.
   7. Ensure your Cloudflare Pages origin (`https://<project>.pages.dev` or custom domain) is included in `ALLOWED_ORIGINS` under `[env.production.vars]` inside `worker/wrangler.toml`.
+- **If an existing Cloudflare Build pipeline runs a custom Deploy command**:
+  Replace `npx wrangler deploy` with:
+  ```bash
+  bun run pages:deploy
+  ```
+  (which runs `wrangler pages deploy dist --project-name pharmlab`). Never use `npx wrangler deploy` for the frontend.
 - **CLI Frontend Deploy (Direct Upload to Pages)**:
   ```bash
   bun install --frozen-lockfile
